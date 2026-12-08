@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Калькулятор смен</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #eef1f7;
+    --card: #ffffff;
+    --field: #f5f7fb;
+    --text: #101828;
+    --muted: #71809a;
+    --line: #e2e8f2;
+    --accent: #3d7bfd;
+    --accent-soft: #e9f0ff;
+    --money: #0c9a52;
+    --danger: #d94848;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 10px 26px rgba(16, 24, 40, .06);
+  }
+  body.dark {
+    --bg: #0e1420;
+    --card: #161e2c;
+    --field: #1d2737;
+    --text: #e9eff9;
+    --muted: #8595ad;
+    --line: #263145;
+    --accent: #5b8cff;
+    --accent-soft: #1b2a45;
+    --money: #4ade80;
+    --danger: #ff7070;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 28px rgba(0, 0, 0, .35);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 14px 12px 220px;
+    font-size: 15px;
+    line-height: 1.35;
+    transition: background .2s ease, color .2s ease;
+  }
+  .app { max-width: 520px; margin: 0 auto; }
+  .top { margin: 2px 4px 14px; }
+  .top h1 { font-size: 21px; font-weight: 800; margin: 0 0 5px; letter-spacing: -.01em; }
+  .top p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 13px 14px;
+    box-shadow: var(--shadow);
+    margin-bottom: 10px;
+  }
+
+  .order { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .order-label { font-size: 14px; font-weight: 650; color: var(--text); }
+  .order-label small { display: block; font-weight: 500; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .order-input {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--field); border: 1px solid var(--line);
+    border-radius: 11px; padding: 0 10px; height: 44px;
+  }
+  .order-input input {
+    width: 78px; border: 0; background: transparent; color: var(--text);
+    font-size: 17px; font-weight: 700; text-align: right; padding: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .order-input span { font-size: 15px; color: var(--muted); font-weight: 600; }
+
+  .day { padding: 11px 12px 10px; }
+  .day.today { box-shadow: 0 0 0 2px var(--accent-soft), var(--shadow); }
+  .day-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
+  .day-title { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 800; letter-spacing: .02em; }
+  .tag {
+    font-size: 10px; font-weight: 700; color: var(--accent);
+    background: var(--accent-soft); border-radius: 6px; padding: 2px 5px;
+  }
+  .day-sum { font-size: 16px; font-weight: 800; color: var(--money); font-variant-numeric: tabular-nums; }
+
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .field { display: block; }
+  .field > span {
+    display: block; font-size: 10.5px; font-weight: 650; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .04em; margin: 0 0 4px 3px;
+  }
+  input.cell {
+    width: 100%; height: 42px; padding: 0 10px;
+    background: var(--field); border: 1px solid var(--line); border-radius: 10px;
+    color: var(--text); font-size: 16px; font-weight: 600; text-align: right;
+    font-variant-numeric: tabular-nums;
+    -moz-appearance: textfield; appearance: textfield;
+  }
+  input.cell::-webkit-outer-spin-button,
+  input.cell::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input.cell::placeholder { color: var(--muted); opacity: .55; font-weight: 500; }
+  input:focus {
+    outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .day-foot {
+    display: flex; flex-wrap: wrap; gap: 4px 10px;
+    margin-top: 9px; font-size: 11.5px; color: var(--muted);
+  }
+  .day-foot b { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
+  .day-foot .rate { color: var(--accent); font-weight: 700; }
+
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 4px; }
+  .btn {
+    height: 46px; border: 1px solid var(--line); border-radius: 12px;
+    background: var(--card); color: var(--text); font-size: 14px; font-weight: 650;
+    font-family: inherit; cursor: pointer; transition: transform .06s ease, background .15s ease;
+  }
+  .btn:active { transform: scale(.98); background: var(--field); }
+  .btn.danger { color: var(--danger); }
+
+  .total {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    background: var(--card);
+    border-top: 1px solid var(--line);
+    border-radius: 18px 18px 0 0;
+    padding: 11px 14px calc(11px + env(safe-area-inset-bottom));
+    box-shadow: 0 -8px 28px rgba(16, 24, 40, .12);
+    max-width: 520px; margin: 0 auto;
+  }
+  body.dark .total { box-shadow: 0 -8px 28px rgba(0, 0, 0, .5); }
+  .total-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+  .total-head > span:first-child {
+    font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
+  }
+  .grand { font-size: 27px; font-weight: 850; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .total-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 8px; }
+  .total-grid div { min-width: 0; }
+  .total-grid i {
+    display: block; font-style: normal; font-size: 10px; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .03em; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .total-grid b { font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 190px; transform: translate(-50%, 12px);
+    background: #101828; color: #fff; font-size: 13px; font-weight: 600;
+    padding: 9px 15px; border-radius: 10px; opacity: 0; pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease; z-index: 30;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 360px) {
+    .total-grid b { font-size: 11.5px; }
+    .grand { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>Калькулятор смен</h1>
+    <p>120 ₽/ч · от 10 ч надбавка +60 ₽/ч · ПН и ВС +15 ₽/ч</p>
+  </header>
+
+  <section class="card order">
+    <div class="order-label">Цена заказа<small>сколько платят за один заказ</small></div>
+    <div class="order-input">
+      <input id="orderPrice" type="number" min="0" step="1" inputmode="numeric" value="45" aria-label="Цена заказа, рублей">
+      <span>₽</span>
+    </div>
+  </section>
+
+  <div id="days"></div>
+
+  <div class="actions">
+    <button class="btn" id="copyBtn" type="button">Скопировать итог</button>
+    <button class="btn danger" id="resetBtn" type="button">Очистить</button>
+  </div>
+</div>
+
+<div class="total">
+  <div class="total-head">
+    <span>Итого за неделю</span>
+    <span class="grand" id="grand">0 ₽</span>
+  </div>
+  <div class="total-grid">
+    <div><i>Часы</i><b id="tHours">0</b></div>
+    <div><i>Заказы</i><b id="tOrders">0 шт</b></div>
+    <div><i>За часы</i><b id="tHourPay">0 ₽</b></div>
+    <div><i>За заказы</i><b id="tOrderPay">0 ₽</b></div>
+    <div><i>Погода</i><b id="tWeather">0 ₽</b></div>
+    <div><i>Счастливые</i><b id="tHappy">0 ₽</b></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DAYS = [
+  { key: 'mon', name: 'ПН', bonus: true  },
+  { key: 'tue', name: 'ВТ', bonus: false },
+  { key: 'wed', name: 'СР', bonus: false },
+  { key: 'thu', name: 'ЧТ', bonus: false },
+  { key: 'fri', name: 'ПТ', bonus: false },
+  { key: 'sat', name: 'СБ', bonus: false },
+  { key: 'sun', name: 'ВС', bonus: true  }
+];
+
+const BASE = 120, LONG_BONUS = 60, DAY_BONUS = 15;
+const STORAGE_KEY = 'calc-smen-v1';
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+
+const el = id => document.getElementById(id);
+const fmt = n => {
+  const v = Math.round(n * 100) / 100;
+  return v.toLocaleString('ru-RU', { maximumFractionDigits: v % 1 ? 2 : 0 }) + ' ₽';
+};
+const num = id => {
+  const input = el(id);
+  if (!input) return 0;
+  const v = parseFloat(String(input.value).replace(',', '.'));
+  return isNaN(v) || v < 0 ? 0 : v;
+};
+
+el('days').innerHTML = DAYS.map(d => `
+  <section class="card day" data-key="${d.key}">
+    <div class="day-head">
+      <div class="day-title">${d.name}${d.bonus ? '<span class="tag">+15 ₽/ч</span>' : ''}</div>
+      <div class="day-sum" id="sum_${d.key}">0 ₽</div>
+    </div>
+    <div class="fields">
+      <label class="field"><span>Часы</span>
+        <input class="cell" id="h_${d.key}" type="number" min="0" step="0.5" inputmode="decimal" placeholder="0"></label>
+      <label class="field"><span>Заказы</span>
+        <input class="cell" id="o_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+      <label class="field"><span>Погода, ₽</span>
+        <input class="cell" id="w_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+      <label class="field"><span>Счастл., ₽</span>
+        <input class="cell" id="x_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+    </div>
+    <div class="day-foot">
+      <span class="rate" id="rate_${d.key}">120 ₽/ч</span>
+      <span>часы <b id="hp_${d.key}">0 ₽</b></span>
+      <span>заказы <b id="op_${d.key}">0 ₽</b></span>
+    </div>
+  </section>`).join('');
+
+function calc() {
+  const perOrder = num('orderPrice');
+  let tH = 0, tO = 0, tHourPay = 0, tOrderPay = 0, tW = 0, tX = 0;
+
+  DAYS.forEach(d => {
+    const h = num('h_' + d.key);
+    const o = num('o_' + d.key);
+    const w = num('w_' + d.key);
+    const x = num('x_' + d.key);
+
+    let rate = BASE;
+    if (h >= 10) rate += LONG_BONUS;
+    if (d.bonus) rate += DAY_BONUS;
+
+    const hourPay = h * rate;
+    const orderPay = o * perOrder;
+
+    el('rate_' + d.key).textContent = rate + ' ₽/ч';
+    el('hp_' + d.key).textContent = fmt(hourPay);
+    el('op_' + d.key).textContent = fmt(orderPay);
+    el('sum_' + d.key).textContent = fmt(hourPay + orderPay + w + x);
+
+    tH += h; tO += o; tHourPay += hourPay;
+    tOrderPay += orderPay; tW += w; tX += x;
+  });
+
+  el('grand').textContent = fmt(tHourPay + tOrderPay + tW + tX);
+  el('tHours').textContent = (Math.round(tH * 100) / 100).toLocaleString('ru-RU') + ' ч';
+  el('tOrders').textContent = (Math.round(tO * 100) / 100).toLocaleString('ru-RU') + ' шт';
+  el('tHourPay').textContent = fmt(tHourPay);
+  el('tOrderPay').textContent = fmt(tOrderPay);
+  el('tWeather').textContent = fmt(tW);
+  el('tHappy').textContent = fmt(tX);
+}
+
+function save() {
+  try {
+    const data = { orderPrice: el('orderPrice').value, days: {} };
+    DAYS.forEach(d => {
+      data.days[d.key] = {
+        h: el('h_' + d.key).value,
+        o: el('o_' + d.key).value,
+        w: el('w_' + d.key).value,
+        x: el('x_' + d.key).value
+      };
+    });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch (e) { /* приватный режим или запрет хранилища */ }
+}
+
+function restore() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (data.orderPrice != null) el('orderPrice').value = data.orderPrice;
+    DAYS.forEach(d => {
+      const day = data.days && data.days[d.key];
+      if (!day) return;
+      el('h_' + d.key).value = day.h ?? '';
+      el('o_' + d.key).value = day.o ?? '';
+      el('w_' + d.key).value = day.w ?? '';
+      el('x_' + d.key).value = day.x ?? '';
+    });
+  } catch (e) { /* повреждённые данные — просто начинаем с пустого */ }
+}
+
+let toastTimer = null;
+function toast(text) {
+  const t = el('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+}
+
+function summaryText() {
+  const lines = ['Калькулятор смен — итог за неделю'];
+  DAYS.forEach(d => {
+    if (num('h_' + d.key) || num('o_' + d.key) || num('w_' + d.key) || num('x_' + d.key)) {
+      lines.push(d.name + ': ' + el('sum_' + d.key).textContent);
+    }
+  });
+  lines.push('');
+  lines.push('ИТОГО: ' + el('grand').textContent);
+  lines.push('Часы: ' + el('tHours').textContent + ' · Заказы: ' + el('tOrders').textContent);
+  return lines.join('\n');
+}
+
+function haptic(type) {
+  try {
+    if (!tg || !tg.HapticFeedback) return;
+    if (type === 'success') tg.HapticFeedback.notificationOccurred('success');
+    else tg.HapticFeedback.impactOccurred('light');
+  } catch (e) { /* старая версия клиента */ }
+}
+
+document.addEventListener('input', e => {
+  if (e.target.matches('input')) {
+    calc();
+    save();
+  }
+});
+
+document.addEventListener('change', () => { calc(); save(); });
+
+el('copyBtn').addEventListener('click', async () => {
+  const text = summaryText();
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Итог скопирован');
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); toast('Итог скопирован'); }
+    catch (err) { toast('Не удалось скопировать'); }
+    document.body.removeChild(ta);
+  }
+  haptic('light');
+});
+
+el('resetBtn').addEventListener('click', () => {
+  document.querySelectorAll('input.cell').forEach(i => { i.value = ''; });
+  calc();
+  save();
+  haptic('success');
+  toast('Очищено');
+});
+
+document.addEventListener('focusin', e => {
+  if (e.target.matches('input')) {
+    setTimeout(() => { try { e.target.select(); } catch (err) {} }, 50);
+  }
+});
+
+function applyTheme() {
+  const dark = tg ? tg.colorScheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  document.body.classList.toggle('dark', dark);
+  const bg = dark ? '#0e1420' : '#eef1f7';
+  try {
+    if (tg && tg.setHeaderColor) tg.setHeaderColor(bg);
+    if (tg && tg.setBackgroundColor) tg.setBackgroundColor(bg);
+  } catch (e) { /* метод доступен не во всех клиентах */ }
+}
+
+if (tg) {
+  try {
+    tg.ready();
+    tg.expand();
+    if (tg.isVersionAtLeast && tg.isVersionAtLeast('7.7') && tg.disableVerticalSwipes) {
+      tg.disableVerticalSwipes();
+    }
+  } catch (e) { /* запуск вне Telegram */ }
+  try {
+    tg.onEvent('themeChanged', applyTheme);
+  } catch (e) { /* нет события */ }
+}
+
+applyTheme();
+restore();
+calc();
+
+const todayKey = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date().getDay()];
+const todayCard = document.querySelector('.day[data-key="' + todayKey + '"]');
+if (todayCard) todayCard.classList.add('today');
+</script>
+</body>
+</html>
