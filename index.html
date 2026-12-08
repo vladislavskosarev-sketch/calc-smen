@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#eef1f7">
 <title>Калькулятор смен</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
     --bg: #eef1f7;
@@ -38,9 +39,10 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
     background: var(--bg);
     color: var(--text);
-    padding: 14px 12px 220px;
+    padding: 14px 12px 230px;
     font-size: 15px;
     line-height: 1.35;
+    -webkit-text-size-adjust: 100%;
     transition: background .2s ease, color .2s ease;
   }
   .app { max-width: 520px; margin: 0 auto; }
@@ -57,7 +59,7 @@
   }
 
   .order { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .order-label { font-size: 14px; font-weight: 650; color: var(--text); }
+  .order-label { font-size: 14px; font-weight: 650; }
   .order-label small { display: block; font-weight: 500; font-size: 11px; color: var(--muted); margin-top: 2px; }
   .order-input {
     display: flex; align-items: center; gap: 6px;
@@ -91,7 +93,7 @@
     width: 100%; height: 42px; padding: 0 10px;
     background: var(--field); border: 1px solid var(--line); border-radius: 10px;
     color: var(--text); font-size: 16px; font-weight: 600; text-align: right;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: tabular-nums; font-family: inherit;
     -moz-appearance: textfield; appearance: textfield;
   }
   input.cell::-webkit-outer-spin-button,
@@ -125,9 +127,9 @@
     border-radius: 18px 18px 0 0;
     padding: 11px 14px calc(11px + env(safe-area-inset-bottom));
     box-shadow: 0 -8px 28px rgba(16, 24, 40, .12);
-    max-width: 520px; margin: 0 auto;
   }
   body.dark .total { box-shadow: 0 -8px 28px rgba(0, 0, 0, .5); }
+  .total-inner { max-width: 520px; margin: 0 auto; }
   .total-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
   .total-head > span:first-child {
     font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
@@ -143,7 +145,7 @@
   .total-grid b { font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
   .toast {
-    position: fixed; left: 50%; bottom: 190px; transform: translate(-50%, 12px);
+    position: fixed; left: 50%; bottom: 200px; transform: translate(-50%, 12px);
     background: #101828; color: #fff; font-size: 13px; font-weight: 600;
     padding: 9px 15px; border-radius: 10px; opacity: 0; pointer-events: none;
     transition: opacity .18s ease, transform .18s ease; z-index: 30;
@@ -180,21 +182,108 @@
 </div>
 
 <div class="total">
-  <div class="total-head">
-    <span>Итого за неделю</span>
-    <span class="grand" id="grand">0 ₽</span>
-  </div>
-  <div class="total-grid">
-    <div><i>Часы</i><b id="tHours">0</b></div>
-    <div><i>Заказы</i><b id="tOrders">0 шт</b></div>
-    <div><i>За часы</i><b id="tHourPay">0 ₽</b></div>
-    <div><i>За заказы</i><b id="tOrderPay">0 ₽</b></div>
-    <div><i>Погода</i><b id="tWeather">0 ₽</b></div>
-    <div><i>Счастливые</i><b id="tHappy">0 ₽</b></div>
+  <div class="total-inner">
+    <div class="total-head">
+      <span>Итого за неделю</span>
+      <span class="grand" id="grand">0 ₽</span>
+    </div>
+    <div class="total-grid">
+      <div><i>Часы</i><b id="tHours">0 ч</b></div>
+      <div><i>Заказы</i><b id="tOrders">0 шт</b></div>
+      <div><i>За часы</i><b id="tHourPay">0 ₽</b></div>
+      <div><i>За заказы</i><b id="tOrderPay">0 ₽</b></div>
+      <div><i>Погода</i><b id="tWeather">0 ₽</b></div>
+      <div><i>Счастливые</i><b id="tHappy">0 ₽</b></div>
+    </div>
   </div>
 </div>
 
 <div class="toast" id="toast"></div>
+
+<script>
+/* Мост к Telegram без внешнего SDK: работает, даже если telegram.org недоступен. */
+(function () {
+  function sdk() { return (window.Telegram && window.Telegram.WebApp) || null; }
+
+  function transport() {
+    if (window.TelegramWebviewProxy && typeof window.TelegramWebviewProxy.postEvent === 'function') return 'proxy';
+    if (window.external && typeof window.external.notify === 'function') return 'external';
+    if (window.parent && window.parent !== window) return 'parent';
+    return null;
+  }
+
+  function post(type, data) {
+    const via = transport();
+    if (!via) return false;
+    const payload = JSON.stringify(data || {});
+    try {
+      if (via === 'proxy') window.TelegramWebviewProxy.postEvent(type, payload);
+      else if (via === 'external') window.external.notify(JSON.stringify({ eventType: type, eventData: payload }));
+      else window.parent.postMessage(JSON.stringify({ eventType: type, eventData: payload }), '*');
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function schemeFromHash() {
+    try {
+      const sp = new URLSearchParams(location.hash.replace(/^#/, ''));
+      const raw = sp.get('tgWebAppThemeParams');
+      if (!raw) return null;
+      const bg = JSON.parse(decodeURIComponent(raw)).bg_color;
+      if (!bg) return null;
+      const n = parseInt(bg.replace('#', ''), 16);
+      const lum = 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255);
+      return lum < 128 ? 'dark' : 'light';
+    } catch (e) { return null; }
+  }
+
+  const hashScheme = schemeFromHash();
+  const inTelegram = !!transport();
+
+  window.TGBridge = {
+    inTelegram: inTelegram,
+    colorScheme: function () {
+      const s = sdk();
+      if (s && s.colorScheme) return s.colorScheme;
+      if (hashScheme) return hashScheme;
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    },
+    ready: function () {
+      const s = sdk();
+      if (s) { try { s.ready(); return; } catch (e) {} }
+      post('web_app_ready');
+    },
+    expand: function () {
+      const s = sdk();
+      if (s) { try { s.expand(); return; } catch (e) {} }
+      post('web_app_expand');
+    },
+    header: function (color) {
+      const s = sdk();
+      if (s && s.setHeaderColor) { try { s.setHeaderColor(color); return; } catch (e) {} }
+      post('web_app_set_header_color', { color: color });
+    },
+    background: function (color) {
+      const s = sdk();
+      if (s && s.setBackgroundColor) { try { s.setBackgroundColor(color); return; } catch (e) {} }
+      post('web_app_set_background_color', { color: color });
+    },
+    haptic: function (kind) {
+      const s = sdk();
+      if (s && s.HapticFeedback) {
+        try {
+          if (kind === 'success') s.HapticFeedback.notificationOccurred('success');
+          else s.HapticFeedback.impactOccurred('light');
+          return;
+        } catch (e) {}
+      }
+      post('web_app_trigger_haptic_feedback', kind === 'success'
+        ? { type: 'notification', notification_type: 'success' }
+        : { type: 'impact', impact_style: 'light' });
+    }
+  };
+})();
+</script>
 
 <script>
 const DAYS = [
@@ -209,7 +298,7 @@ const DAYS = [
 
 const BASE = 120, LONG_BONUS = 60, DAY_BONUS = 15;
 const STORAGE_KEY = 'calc-smen-v1';
-const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+const tg = window.TGBridge || null;
 
 const el = id => document.getElementById(id);
 const fmt = n => {
@@ -293,7 +382,7 @@ function save() {
       };
     });
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  } catch (e) { /* приватный режим или запрет хранилища */ }
+  } catch (e) { /* хранилище недоступно */ }
 }
 
 function restore() {
@@ -305,12 +394,12 @@ function restore() {
     DAYS.forEach(d => {
       const day = data.days && data.days[d.key];
       if (!day) return;
-      el('h_' + d.key).value = day.h ?? '';
-      el('o_' + d.key).value = day.o ?? '';
-      el('w_' + d.key).value = day.w ?? '';
-      el('x_' + d.key).value = day.x ?? '';
+      el('h_' + d.key).value = day.h == null ? '' : day.h;
+      el('o_' + d.key).value = day.o == null ? '' : day.o;
+      el('w_' + d.key).value = day.w == null ? '' : day.w;
+      el('x_' + d.key).value = day.x == null ? '' : day.x;
     });
-  } catch (e) { /* повреждённые данные — просто начинаем с пустого */ }
+  } catch (e) { /* повреждённые данные */ }
 }
 
 let toastTimer = null;
@@ -337,10 +426,9 @@ function summaryText() {
 
 function haptic(type) {
   try {
-    if (!tg || !tg.HapticFeedback) return;
-    if (type === 'success') tg.HapticFeedback.notificationOccurred('success');
-    else tg.HapticFeedback.impactOccurred('light');
-  } catch (e) { /* старая версия клиента */ }
+    if (!tg) return;
+    tg.haptic(type);
+  } catch (e) { /* старый клиент */ }
 }
 
 document.addEventListener('input', e => {
@@ -350,26 +438,32 @@ document.addEventListener('input', e => {
   }
 });
 
-document.addEventListener('change', () => { calc(); save(); });
-
-el('copyBtn').addEventListener('click', async () => {
+el('copyBtn').addEventListener('click', () => {
   const text = summaryText();
-  try {
-    await navigator.clipboard.writeText(text);
-    toast('Итог скопирован');
-  } catch (e) {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand('copy'); toast('Итог скопирован'); }
-    catch (err) { toast('Не удалось скопировать'); }
-    document.body.removeChild(ta);
+  const done = () => toast('Итог скопирован');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
   }
   haptic('light');
 });
+
+function fallbackCopy(text, done) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.top = '0';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  document.body.removeChild(ta);
+  if (ok) done(); else toast('Выделите и скопируйте вручную');
+}
 
 el('resetBtn').addEventListener('click', () => {
   document.querySelectorAll('input.cell').forEach(i => { i.value = ''; });
@@ -386,26 +480,22 @@ document.addEventListener('focusin', e => {
 });
 
 function applyTheme() {
-  const dark = tg ? tg.colorScheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const dark = tg
+    ? tg.colorScheme() === 'dark'
+    : window.matchMedia('(prefers-color-scheme: dark)').matches;
   document.body.classList.toggle('dark', dark);
   const bg = dark ? '#0e1420' : '#eef1f7';
-  try {
-    if (tg && tg.setHeaderColor) tg.setHeaderColor(bg);
-    if (tg && tg.setBackgroundColor) tg.setBackgroundColor(bg);
-  } catch (e) { /* метод доступен не во всех клиентах */ }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', bg);
+  if (tg) {
+    tg.header(bg);
+    tg.background(bg);
+  }
 }
 
 if (tg) {
-  try {
-    tg.ready();
-    tg.expand();
-    if (tg.isVersionAtLeast && tg.isVersionAtLeast('7.7') && tg.disableVerticalSwipes) {
-      tg.disableVerticalSwipes();
-    }
-  } catch (e) { /* запуск вне Telegram */ }
-  try {
-    tg.onEvent('themeChanged', applyTheme);
-  } catch (e) { /* нет события */ }
+  tg.ready();
+  tg.expand();
 }
 
 applyTheme();
