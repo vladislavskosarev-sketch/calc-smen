@@ -111,7 +111,7 @@
   .day-foot b { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
   .day-foot .rate { color: var(--accent); font-weight: 700; }
 
-  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 4px; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 4px; }
   .btn {
     height: 46px; border: 1px solid var(--line); border-radius: 12px;
     background: var(--card); color: var(--text); font-size: 14px; font-weight: 650;
@@ -119,6 +119,75 @@
   }
   .btn:active { transform: scale(.98); background: var(--field); }
   .btn.danger { color: var(--danger); }
+
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:active { background: #3563d6; }
+  .btn.link {
+    border: 0; background: transparent; color: var(--muted);
+    height: auto; padding: 8px 0 0; font-size: 12px; text-decoration: underline;
+  }
+
+  .sync { margin-top: 10px; }
+  .sync-title { font-size: 14px; font-weight: 700; margin-bottom: 9px; }
+  .sync .btn { width: 100%; }
+  .sync input {
+    width: 100%; height: 42px; padding: 0 10px; margin-bottom: 8px;
+    background: var(--field); border: 1px solid var(--line); border-radius: 10px;
+    color: var(--text); font-size: 13px; font-family: inherit;
+  }
+  .sync input::placeholder { color: var(--muted); opacity: .6; }
+  .sync input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .sync-status { margin-top: 9px; font-size: 11.5px; color: var(--muted); line-height: 1.45; min-height: 15px; }
+  .sync-status.ok { color: var(--money); }
+  .sync-status.err { color: var(--danger); }
+  .btn.primary {
+    width: 100%; height: 50px; margin: 12px 0 8px;
+    border: 0; background: var(--accent); color: #fff; font-size: 15px;
+    box-shadow: 0 6px 18px rgba(61, 123, 253, .28);
+  }
+  .btn.primary:active { background: #3563d6; }
+
+  .history { padding: 14px 14px 6px; }
+  .hist-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+  .hist-head h2 { margin: 0; font-size: 15px; font-weight: 800; }
+  .hist-head span { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .empty { margin: 0 0 10px; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+
+  .chart {
+    display: flex; align-items: flex-end; justify-content: center;
+    gap: 8px; height: 96px; margin: 2px 0 16px; padding-bottom: 16px;
+  }
+  .chart:empty { display: none; }
+  .bar {
+    position: relative; flex: 0 1 44px; height: 100%; min-width: 0;
+    display: flex; align-items: flex-end;
+  }
+  .bar i {
+    display: block; width: 100%; background: var(--accent-soft); border-radius: 6px 6px 4px 4px;
+    min-height: 4px; transition: height .25s ease;
+  }
+  .bar.top i { background: var(--accent); }
+  .bar span {
+    position: absolute; left: 0; right: 0; bottom: -16px;
+    font-size: 9px; color: var(--muted); text-align: center; white-space: nowrap;
+  }
+
+  .hist-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .hist-row .wk { flex: 1; min-width: 0; }
+  .hist-row .wk b { display: block; font-size: 13.5px; font-weight: 700; }
+  .hist-row .wk span { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .hist-row .val { text-align: right; }
+  .hist-row .val b { display: block; font-size: 14px; font-weight: 750; font-variant-numeric: tabular-nums; }
+  .hist-row .val span { display: block; font-size: 11px; font-weight: 650; margin-top: 2px; }
+  .delta.up { color: var(--money); }
+  .delta.down { color: var(--danger); }
+  .del {
+    width: 28px; height: 28px; flex: none; border: 0; border-radius: 8px;
+    background: transparent; color: var(--muted); font-size: 18px; line-height: 1;
+    cursor: pointer; font-family: inherit;
+  }
+  .del:active { background: var(--field); }
+
 
   .total {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
@@ -175,10 +244,35 @@
 
   <div id="days"></div>
 
+  <button class="btn primary" id="saveBtn" type="button">Сохранить неделю</button>
+
   <div class="actions">
     <button class="btn" id="copyBtn" type="button">Скопировать итог</button>
     <button class="btn danger" id="resetBtn" type="button">Очистить</button>
   </div>
+
+  <section class="card sync">
+    <div class="sync-title">Отчёт в Telegram</div>
+    <div id="syncSetup">
+      <input id="apiUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false"
+             placeholder="https://ваш-worker.workers.dev" aria-label="Адрес сервера отчётов">
+      <button class="btn primary" id="saveUrlBtn" type="button">Подключить</button>
+    </div>
+    <div id="syncReady" hidden>
+      <button class="btn primary" id="sendBtn" type="button">Прислать отчёт в бот</button>
+      <div><button class="btn link" id="changeUrlBtn" type="button">изменить адрес сервера</button></div>
+    </div>
+    <div class="sync-status" id="syncStatus"></div>
+  </section>
+
+  <section class="card history">
+    <div class="hist-head">
+      <h2>История недель</h2>
+      <span id="histCount"></span>
+    </div>
+    <div class="chart" id="chart"></div>
+    <div id="histList"></div>
+  </section>
 </div>
 
 <div class="total">
@@ -240,8 +334,14 @@
   const hashScheme = schemeFromHash();
   const inTelegram = !!transport();
 
+  let initData = '';
+  try {
+    initData = new URLSearchParams(location.hash.replace(/^#/, '')).get('tgWebAppData') || '';
+  } catch (e) { initData = ''; }
+
   window.TGBridge = {
     inTelegram: inTelegram,
+    initData: initData,
     colorScheme: function () {
       const s = sdk();
       if (s && s.colorScheme) return s.colorScheme;
@@ -335,11 +435,10 @@ el('days').innerHTML = DAYS.map(d => `
     </div>
   </section>`).join('');
 
-function calc() {
+function computeAll() {
   const perOrder = num('orderPrice');
-  let tH = 0, tO = 0, tHourPay = 0, tOrderPay = 0, tW = 0, tX = 0;
 
-  DAYS.forEach(d => {
+  const rows = DAYS.map(d => {
     const h = num('h_' + d.key);
     const o = num('o_' + d.key);
     const w = num('w_' + d.key);
@@ -352,22 +451,45 @@ function calc() {
     const hourPay = h * rate;
     const orderPay = o * perOrder;
 
-    el('rate_' + d.key).textContent = rate + ' ₽/ч';
-    el('hp_' + d.key).textContent = fmt(hourPay);
-    el('op_' + d.key).textContent = fmt(orderPay);
-    el('sum_' + d.key).textContent = fmt(hourPay + orderPay + w + x);
-
-    tH += h; tO += o; tHourPay += hourPay;
-    tOrderPay += orderPay; tW += w; tX += x;
+    return {
+      key: d.key, h: h, o: o, w: w, x: x,
+      rate: rate, hourPay: hourPay, orderPay: orderPay,
+      total: hourPay + orderPay + w + x
+    };
   });
 
-  el('grand').textContent = fmt(tHourPay + tOrderPay + tW + tX);
-  el('tHours').textContent = (Math.round(tH * 100) / 100).toLocaleString('ru-RU') + ' ч';
-  el('tOrders').textContent = (Math.round(tO * 100) / 100).toLocaleString('ru-RU') + ' шт';
-  el('tHourPay').textContent = fmt(tHourPay);
-  el('tOrderPay').textContent = fmt(tOrderPay);
-  el('tWeather').textContent = fmt(tW);
-  el('tHappy').textContent = fmt(tX);
+  const sum = f => rows.reduce((acc, r) => acc + f(r), 0);
+
+  return {
+    rows: rows,
+    perOrder: perOrder,
+    hours: sum(r => r.h),
+    orders: sum(r => r.o),
+    hourPay: sum(r => r.hourPay),
+    orderPay: sum(r => r.orderPay),
+    weather: sum(r => r.w),
+    happy: sum(r => r.x),
+    total: sum(r => r.total)
+  };
+}
+
+function calc() {
+  const r = computeAll();
+
+  r.rows.forEach(row => {
+    el('rate_' + row.key).textContent = row.rate + ' ₽/ч';
+    el('hp_' + row.key).textContent = fmt(row.hourPay);
+    el('op_' + row.key).textContent = fmt(row.orderPay);
+    el('sum_' + row.key).textContent = fmt(row.total);
+  });
+
+  el('grand').textContent = fmt(r.total);
+  el('tHours').textContent = (Math.round(r.hours * 100) / 100).toLocaleString('ru-RU') + ' ч';
+  el('tOrders').textContent = (Math.round(r.orders * 100) / 100).toLocaleString('ru-RU') + ' шт';
+  el('tHourPay').textContent = fmt(r.hourPay);
+  el('tOrderPay').textContent = fmt(r.orderPay);
+  el('tWeather').textContent = fmt(r.weather);
+  el('tHappy').textContent = fmt(r.happy);
 }
 
 function save() {
@@ -400,6 +522,120 @@ function restore() {
       el('x_' + d.key).value = day.x == null ? '' : day.x;
     });
   } catch (e) { /* повреждённые данные */ }
+}
+
+const HISTORY_KEY = 'calc-smen-history-v1';
+const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+
+function loadHistory() {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (e) { return {}; }
+}
+
+function saveHistory(hist) {
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(hist)); } catch (e) { /* хранилище недоступно */ }
+}
+
+function mondayKey(date) {
+  const d = new Date(date);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return d.getFullYear() + '-' + m + '-' + day;
+}
+
+function weekLabel(key) {
+  const start = new Date(key + 'T00:00:00');
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6);
+  const left = start.getMonth() === end.getMonth()
+    ? start.getDate()
+    : start.getDate() + ' ' + MONTHS[start.getMonth()];
+  return left + '–' + end.getDate() + ' ' + MONTHS[end.getMonth()];
+}
+
+function buildSnapshot() {
+  const r = computeAll();
+  const days = {};
+  DAYS.forEach(d => {
+    days[d.key] = {
+      h: el('h_' + d.key).value,
+      o: el('o_' + d.key).value,
+      w: el('w_' + d.key).value,
+      x: el('x_' + d.key).value
+    };
+  });
+  return {
+    orderPrice: el('orderPrice').value,
+    days: days,
+    hours: r.hours,
+    orders: r.orders,
+    hourPay: r.hourPay,
+    orderPay: r.orderPay,
+    weather: r.weather,
+    happy: r.happy,
+    total: r.total
+  };
+}
+
+function renderHistory() {
+  const hist = loadHistory();
+  const keys = Object.keys(hist).sort().reverse();
+  const chart = el('chart');
+  const list = el('histList');
+  el('histCount').textContent = keys.length ? keys.length + ' нед.' : '';
+
+  if (!keys.length) {
+    chart.innerHTML = '';
+    list.innerHTML = '<p class="empty">Пока пусто. Введите смены и нажмите «Сохранить неделю» — итог останется здесь, даже если очистить форму.</p>';
+    return;
+  }
+
+  const recent = keys.slice(0, 8).reverse();
+  const max = Math.max.apply(null, recent.map(k => hist[k].total || 0)) || 1;
+  chart.innerHTML = recent.map(k => {
+    const total = hist[k].total || 0;
+    const height = Math.max(4, Math.round(total / max * 100));
+    const d = new Date(k + 'T00:00:00');
+    const label = String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0');
+    return '<div class="bar' + (total === max ? ' top' : '') + '">' +
+      '<i style="height:' + height + '%"></i><span>' + label + '</span></div>';
+  }).join('');
+
+  list.innerHTML = keys.map((k, i) => {
+    const w = hist[k];
+    const prev = keys[i + 1] ? (hist[keys[i + 1]].total || 0) : null;
+    let delta = '';
+    if (prev && prev > 0) {
+      const diff = (w.total || 0) - prev;
+      const pct = Math.round(Math.abs(diff) / prev * 100);
+      delta = '<span class="delta ' + (diff >= 0 ? 'up' : 'down') + '">' +
+        (diff >= 0 ? '+' : '−') + pct + '%</span>';
+    }
+    const hours = Math.round((w.hours || 0) * 100) / 100;
+    const orders = Math.round((w.orders || 0) * 100) / 100;
+    return '<div class="hist-row">' +
+      '<div class="wk"><b>' + weekLabel(k) + '</b><span>' +
+        hours.toLocaleString('ru-RU') + ' ч · ' + orders.toLocaleString('ru-RU') + ' зак.</span></div>' +
+      '<div class="val"><b>' + fmt(w.total || 0) + '</b>' + delta + '</div>' +
+      '<button class="del" data-key="' + k + '" type="button" aria-label="Удалить неделю">×</button>' +
+    '</div>';
+  }).join('');
+
+  list.querySelectorAll('.del').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.key;
+      if (!window.confirm('Удалить неделю ' + weekLabel(key) + ' из истории?')) return;
+      const next = loadHistory();
+      delete next[key];
+      saveHistory(next);
+      renderHistory();
+      toast('Удалено');
+    });
+  });
 }
 
 let toastTimer = null;
@@ -435,6 +671,7 @@ document.addEventListener('input', e => {
   if (e.target.matches('input')) {
     calc();
     save();
+    if (e.target.id !== 'apiUrl') scheduleAutoSync();
   }
 });
 
@@ -473,10 +710,145 @@ el('resetBtn').addEventListener('click', () => {
   toast('Очищено');
 });
 
+el('saveBtn').addEventListener('click', () => {
+  const snap = buildSnapshot();
+  if (!snap.total) { toast('Сначала заполните смены'); return; }
+  const key = mondayKey(new Date());
+  const hist = loadHistory();
+  const existed = !!hist[key];
+  hist[key] = snap;
+  saveHistory(hist);
+  renderHistory();
+  haptic('success');
+  toast(existed ? 'Неделя обновлена' : 'Неделя сохранена');
+  if (apiUrl) postReport('save');
+});
+
 document.addEventListener('focusin', e => {
   if (e.target.matches('input')) {
     setTimeout(() => { try { e.target.select(); } catch (err) {} }, 50);
   }
+});
+
+/* ---------- Отчёт в Telegram ---------- */
+const API_KEY = 'calc-smen-api';
+let apiUrl = '';
+try { apiUrl = localStorage.getItem(API_KEY) || ''; } catch (e) { apiUrl = ''; }
+let autoSyncTimer = null;
+
+function weekStartISO() {
+  const now = new Date();
+  const dow = (now.getDay() + 6) % 7;
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dow);
+  const pad = n => String(n).padStart(2, '0');
+  return monday.getFullYear() + '-' + pad(monday.getMonth() + 1) + '-' + pad(monday.getDate());
+}
+
+function collectDays() {
+  return DAYS.map(d => ({
+    key: d.key,
+    h: num('h_' + d.key),
+    o: num('o_' + d.key),
+    w: num('w_' + d.key),
+    x: num('x_' + d.key)
+  }));
+}
+
+function setSyncStatus(text, kind) {
+  const node = el('syncStatus');
+  if (!node) return;
+  node.textContent = text || '';
+  node.className = 'sync-status' + (kind ? ' ' + kind : '');
+}
+
+function paintSync() {
+  const setup = el('syncSetup');
+  const ready = el('syncReady');
+  if (!setup || !ready) return;
+  setup.hidden = !!apiUrl;
+  ready.hidden = !apiUrl;
+  if (apiUrl && !el('syncStatus').textContent) {
+    setSyncStatus('Подключено: ' + apiUrl.replace(/^https?:\/\//, ''));
+  }
+}
+
+async function postReport(mode) {
+  if (!apiUrl) return { ok: false, reason: 'no_url' };
+  const initData = (window.TGBridge && window.TGBridge.initData) || '';
+  if (!initData) return { ok: false, reason: 'no_init_data' };
+
+  const body = JSON.stringify({
+    initData: initData,
+    weekStart: weekStartISO(),
+    orderPrice: num('orderPrice'),
+    days: collectDays()
+  });
+
+  try {
+    const res = await fetch(apiUrl.replace(/\/+$/, '') + (mode === 'report' ? '/api/report' : '/api/save'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: body
+    });
+    let data = {};
+    try { data = await res.json(); } catch (e) { data = {}; }
+    if (!res.ok || !data.ok) return { ok: false, reason: data.error || ('http_' + res.status) };
+    return { ok: true, data: data };
+  } catch (e) {
+    return { ok: false, reason: 'network' };
+  }
+}
+
+function describeError(reason) {
+  if (reason === 'no_init_data') return 'Откройте приложение кнопкой в боте — без этого Telegram не подтвердит вход.';
+  if (reason === 'expired') return 'Сессия устарела. Закройте приложение и откройте заново.';
+  if (reason === 'bad_signature') return 'Сервер не принял подпись Telegram. Проверьте токен бота в настройках Worker.';
+  if (reason === 'network') return 'Нет связи с сервером. Проверьте адрес и интернет.';
+  if (reason === 'empty_week') return 'За эту неделю пока нет данных.';
+  return 'Не получилось отправить: ' + reason;
+}
+
+function scheduleAutoSync() {
+  if (!apiUrl) return;
+  clearTimeout(autoSyncTimer);
+  autoSyncTimer = setTimeout(() => { postReport('save'); }, 4000);
+}
+
+el('saveUrlBtn').addEventListener('click', () => {
+  const value = (el('apiUrl').value || '').trim().replace(/\/+$/, '');
+  if (!/^https:\/\/\S+$/i.test(value)) {
+    setSyncStatus('Адрес должен начинаться с https://', 'err');
+    return;
+  }
+  apiUrl = value;
+  try { localStorage.setItem(API_KEY, apiUrl); } catch (e) {}
+  el('apiUrl').value = '';
+  setSyncStatus('');
+  paintSync();
+  haptic('light');
+});
+
+el('changeUrlBtn').addEventListener('click', () => {
+  apiUrl = '';
+  try { localStorage.removeItem(API_KEY); } catch (e) {}
+  setSyncStatus('');
+  paintSync();
+  el('apiUrl').focus();
+});
+
+el('sendBtn').addEventListener('click', async () => {
+  setSyncStatus('Отправляю…');
+  const res = await postReport('report');
+  if (res.ok) {
+    setSyncStatus('Готово — отчёт пришёл в чат с ботом', 'ok');
+    haptic('success');
+  } else {
+    setSyncStatus(describeError(res.reason), 'err');
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && apiUrl) postReport('save');
 });
 
 function applyTheme() {
@@ -501,6 +873,8 @@ if (tg) {
 applyTheme();
 restore();
 calc();
+paintSync();
+renderHistory();
 
 const todayKey = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date().getDay()];
 const todayCard = document.querySelector('.day[data-key="' + todayKey + '"]');

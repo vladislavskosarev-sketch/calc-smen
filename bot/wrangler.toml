@@ -1,0 +1,11 @@
+name = "calc-smen"
+main = "worker.js"
+compatibility_date = "2025-11-01"
+
+# Каждую неделю: понедельник 20:00 по Новосибирску (13:00 UTC).
+[triggers]
+crons = ["0 13 * * 1"]
+
+[[kv_namespaces]]
+binding = "KV"
+id = "ПОДСТАВЬТЕ_ID_ПРОСТРАНСТВА_KV"
