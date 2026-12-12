@@ -732,8 +732,9 @@ document.addEventListener('focusin', e => {
 
 /* ---------- Отчёт в Telegram ---------- */
 const API_KEY = 'calc-smen-api';
+const DEFAULT_API = 'https://calc-smen.vladislavskosarev.workers.dev';
 let apiUrl = '';
-try { apiUrl = localStorage.getItem(API_KEY) || ''; } catch (e) { apiUrl = ''; }
+try { apiUrl = localStorage.getItem(API_KEY) || DEFAULT_API; } catch (e) { apiUrl = DEFAULT_API; }
 let autoSyncTimer = null;
 
 function weekStartISO() {
