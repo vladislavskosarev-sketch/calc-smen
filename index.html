@@ -745,11 +745,17 @@ function normalizeApi(value) {
   } catch (e) { return ''; }
 }
 
-let apiUrl = DEFAULT_API;
-try {
-  apiUrl = normalizeApi(localStorage.getItem(API_KEY)) || DEFAULT_API;
-  localStorage.setItem(API_KEY, apiUrl);
-} catch (e) { apiUrl = DEFAULT_API; }
+/* Если страница открыта не с GitHub Pages (например, с Netlify),
+   API живёт на том же домене — тогда CORS не нужен вовсе. */
+const SAME_ORIGIN = /^https?:$/.test(location.protocol) && !/(^|\.)github\.io$/i.test(location.hostname);
+
+let apiUrl = SAME_ORIGIN ? '' : DEFAULT_API;
+if (!SAME_ORIGIN) {
+  try {
+    apiUrl = normalizeApi(localStorage.getItem(API_KEY)) || DEFAULT_API;
+    localStorage.setItem(API_KEY, apiUrl);
+  } catch (e) { apiUrl = DEFAULT_API; }
+}
 let autoSyncTimer = null;
 
 function weekStartISO() {
@@ -781,15 +787,22 @@ function paintSync() {
   const setup = el('syncSetup');
   const ready = el('syncReady');
   if (!setup || !ready) return;
-  setup.hidden = !!apiUrl;
-  ready.hidden = !apiUrl;
-  if (apiUrl && !el('syncStatus').textContent) {
-    setSyncStatus('Подключено: ' + apiUrl.replace(/^https?:\/\//, ''));
+  setup.hidden = true;
+  ready.hidden = false;
+  if (!el('syncStatus').textContent) {
+    setSyncStatus('Подключено: ' + (apiUrl ? apiUrl.replace(/^https?:\/\//, '') : location.host));
   }
 }
 
+function apiBase() {
+  return apiUrl ? apiUrl.replace(/\/+$/, '') : '';
+}
+
+function apiHost() {
+  return apiUrl ? apiUrl.replace(/^https?:\/\//i, '') : location.host;
+}
+
 async function postReport(mode) {
-  if (!apiUrl) return { ok: false, reason: 'no_url' };
   const initData = (window.TGBridge && window.TGBridge.initData) || '';
   if (!initData) return { ok: false, reason: 'no_init_data' };
 
@@ -801,7 +814,7 @@ async function postReport(mode) {
   });
 
   try {
-    const res = await fetch(apiUrl.replace(/\/+$/, '') + (mode === 'report' ? '/api/report' : '/api/save'), {
+    const res = await fetch(apiBase() + (mode === 'report' ? '/api/report' : '/api/save'), {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
       body: body
@@ -811,8 +824,7 @@ async function postReport(mode) {
     if (!res.ok || !data.ok) return { ok: false, reason: data.error || ('http_' + res.status) };
     return { ok: true, data: data };
   } catch (e) {
-    const host = apiUrl.replace(/^https?:\/\//i, '');
-    return { ok: false, reason: 'network', detail: ((e && e.message) || 'fetch failed') + ' · ' + host };
+    return { ok: false, reason: 'network', detail: ((e && e.message) || 'fetch failed') + ' · ' + apiHost() };
   }
 }
 
@@ -826,7 +838,6 @@ function describeError(reason, detail) {
 }
 
 function scheduleAutoSync() {
-  if (!apiUrl) return;
   clearTimeout(autoSyncTimer);
   autoSyncTimer = setTimeout(() => { postReport('save'); }, 4000);
 }
@@ -860,7 +871,7 @@ el('pingBtn').addEventListener('click', async () => {
   setSyncStatus('Проверяю связь…');
   const started = Date.now();
   try {
-    const res = await fetch(apiUrl + '/api/health', { cache: 'no-store' });
+    const res = await fetch(apiBase() + '/api/health', { cache: 'no-store' });
     const text = await res.text();
     const ms = Date.now() - started;
     if (res.ok && text.indexOf('ok') >= 0) {
@@ -869,12 +880,12 @@ el('pingBtn').addEventListener('click', async () => {
       setSyncStatus('Сервер ответил ' + res.status + ' за ' + ms + ' мс', 'err');
     }
   } catch (e) {
-    setSyncStatus('Связи нет: ' + ((e && e.message) || 'fetch failed') + ' · ' + apiUrl.replace(/^https?:\/\//i, ''), 'err');
+    setSyncStatus('Связи нет: ' + ((e && e.message) || 'fetch failed') + ' · ' + apiHost(), 'err');
   }
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden' && apiUrl) postReport('save');
+  if (document.visibilityState === 'hidden') postReport('save');
 });
 
 function applyTheme() {
