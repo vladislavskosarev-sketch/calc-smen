@@ -31,6 +31,26 @@ exports.handler = async (event) => {
     if (event.httpMethod === 'POST') {
       body = event.body || '';
       if (event.isBase64Encoded) body = Buffer.from(body, 'base64').toString('utf8');
+      if (body && body.trim().charAt(0) !== '{') {
+  if ((event.path || '').indexOf('/debug') >= 0) {
+    return {
+      statusCode: 200,
+      headers: CORS,
+      body: JSON.stringify({
+        path: event.path,
+        len: (event.body || '').length,
+        base64: !!event.isBase64Encoded,
+        head: String(event.body || '').slice(0, 60),
+        contentType: (event.headers && (event.headers['content-type'] || event.headers['Content-Type'])) || null
+      })
+    };
+  }
+
+  try {
+          const decoded = Buffer.from(body, 'base64').toString('utf8');
+          if (decoded.trim().charAt(0) === '{') body = decoded;
+        } catch (e) { /* оставляем как есть */ }
+      }
     }
 
     const res = await fetch(target, {
