@@ -4,97 +4,113 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#eef1f7">
+<meta name="theme-color" content="#f2f5fb">
+<meta name="description" content="Калькулятор смен: зарплата за неделю по часам, заказам, погоде и счастливым.">
 <title>Калькулятор смен</title>
 <style>
   :root {
-    --bg: #eef1f7;
+    --bg: #f2f5fb;
+    --bg-tint: rgba(198, 216, 255, .6);
     --card: #ffffff;
-    --field: #f5f7fb;
-    --text: #101828;
-    --muted: #71809a;
-    --line: #e2e8f2;
-    --accent: #3d7bfd;
-    --accent-soft: #e9f0ff;
-    --money: #0c9a52;
-    --danger: #d94848;
-    --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 10px 26px rgba(16, 24, 40, .06);
+    --field: #f3f7fd;
+    --text: #0f1a2b;
+    --muted: #6b7a93;
+    --line: #e2e9f5;
+    --accent: #3b6ef6;
+    --accent-soft: #e7efff;
+    --money: #0b9d5a;
+    --danger: #d64545;
+    --danger-soft: #fdecec;
+    --shadow: 0 1px 2px rgba(15, 26, 43, .05), 0 12px 30px rgba(15, 26, 43, .07);
   }
   body.dark {
-    --bg: #0e1420;
-    --card: #161e2c;
-    --field: #1d2737;
-    --text: #e9eff9;
+    --bg: #0b1220;
+    --bg-tint: rgba(64, 102, 210, .22);
+    --card: #141d2e;
+    --field: #1b2537;
+    --text: #e8eefb;
     --muted: #8595ad;
-    --line: #263145;
-    --accent: #5b8cff;
-    --accent-soft: #1b2a45;
+    --line: #26324a;
+    --accent: #6a95ff;
+    --accent-soft: #1c2c4b;
     --money: #4ade80;
-    --danger: #ff7070;
-    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 28px rgba(0, 0, 0, .35);
+    --danger: #ff7b7b;
+    --danger-soft: #3a1f27;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 14px 32px rgba(0, 0, 0, .35);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-    background: var(--bg);
+    background: radial-gradient(130% 60% at 50% -12%, var(--bg-tint) 0%, rgba(255, 255, 255, 0) 62%), var(--bg);
+    background-attachment: fixed;
     color: var(--text);
-    padding: 14px 12px 230px;
+    padding: 16px 12px 250px;
     font-size: 15px;
     line-height: 1.35;
     -webkit-text-size-adjust: 100%;
-    transition: background .2s ease, color .2s ease;
+    transition: background-color .2s ease, color .2s ease;
   }
   .app { max-width: 520px; margin: 0 auto; }
-  .top { margin: 2px 4px 14px; }
-  .top h1 { font-size: 21px; font-weight: 800; margin: 0 0 5px; letter-spacing: -.01em; }
-  .top p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+  .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 4px 4px 16px; }
+  .top h1 { font-size: 22px; font-weight: 850; margin: 0; letter-spacing: -.02em; }
+  .top-sub { margin: 5px 0 0; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .top-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+  .icon-btn {
+    width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--card); color: var(--muted); font-size: 16px; font-weight: 800;
+    font-family: inherit; cursor: pointer; box-shadow: var(--shadow); line-height: 1;
+  }
+  .icon-btn:active { transform: scale(.95); background: var(--field); }
 
   .card {
     background: var(--card);
-    border-radius: 16px;
-    padding: 13px 14px;
+    border-radius: 18px;
+    padding: 14px;
     box-shadow: var(--shadow);
     margin-bottom: 10px;
   }
 
   .order { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .order-label { font-size: 14px; font-weight: 650; }
+  .order-label { font-size: 14px; font-weight: 750; }
   .order-label small { display: block; font-weight: 500; font-size: 11px; color: var(--muted); margin-top: 2px; }
   .order-input {
     display: flex; align-items: center; gap: 6px;
     background: var(--field); border: 1px solid var(--line);
-    border-radius: 11px; padding: 0 10px; height: 44px;
+    border-radius: 12px; padding: 0 11px; height: 46px;
   }
   .order-input input {
-    width: 78px; border: 0; background: transparent; color: var(--text);
-    font-size: 17px; font-weight: 700; text-align: right; padding: 0;
-    font-variant-numeric: tabular-nums;
+    width: 82px; border: 0; background: transparent; color: var(--text);
+    font-size: 17px; font-weight: 800; text-align: right; padding: 0;
+    font-variant-numeric: tabular-nums; font-family: inherit;
   }
-  .order-input span { font-size: 15px; color: var(--muted); font-weight: 600; }
+  .order-input span { font-size: 15px; color: var(--muted); font-weight: 700; }
 
-  .day { padding: 11px 12px 10px; }
-  .day.today { box-shadow: 0 0 0 2px var(--accent-soft), var(--shadow); }
-  .day-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
-  .day-title { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 800; letter-spacing: .02em; }
+  .day { padding: 13px 13px 11px; }
+  .day.today { box-shadow: inset 0 0 0 1.5px var(--accent), var(--shadow); }
+  .day-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .day-title { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 850; letter-spacing: .02em; }
   .tag {
-    font-size: 10px; font-weight: 700; color: var(--accent);
-    background: var(--accent-soft); border-radius: 6px; padding: 2px 5px;
+    font-size: 9.5px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase;
+    color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 2px 6px;
   }
-  .day-sum { font-size: 16px; font-weight: 800; color: var(--money); font-variant-numeric: tabular-nums; }
+  .tag.today { color: #fff; background: var(--accent); }
+  .day-sum { font-size: 17px; font-weight: 850; color: var(--money); font-variant-numeric: tabular-nums; }
 
   .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .field { display: block; }
   .field > span {
-    display: block; font-size: 10.5px; font-weight: 650; color: var(--muted);
+    display: block; font-size: 10.5px; font-weight: 700; color: var(--muted);
     text-transform: uppercase; letter-spacing: .04em; margin: 0 0 4px 3px;
   }
   input.cell {
-    width: 100%; height: 42px; padding: 0 10px;
-    background: var(--field); border: 1px solid var(--line); border-radius: 10px;
-    color: var(--text); font-size: 16px; font-weight: 600; text-align: right;
+    width: 100%; height: 44px; padding: 0 10px;
+    background: var(--field); border: 1px solid var(--line); border-radius: 11px;
+    color: var(--text); font-size: 16px; font-weight: 650; text-align: right;
     font-variant-numeric: tabular-nums; font-family: inherit;
     -moz-appearance: textfield; appearance: textfield;
+    transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
   }
   input.cell::-webkit-outer-spin-button,
   input.cell::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
@@ -103,82 +119,96 @@
     outline: none; border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
+  input.cell.invalid { border-color: var(--danger); background: var(--danger-soft); }
+  input.cell.invalid:focus { box-shadow: 0 0 0 3px var(--danger-soft); }
+
+  .chips { display: flex; gap: 6px; margin-top: 9px; overflow-x: auto; padding-bottom: 1px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .q {
+    flex: 0 0 auto; height: 30px; padding: 0 11px; border-radius: 9px;
+    background: var(--field); border: 1px solid var(--line); color: var(--muted);
+    font-family: inherit; font-size: 12px; font-weight: 650; cursor: pointer;
+  }
+  .q:active { transform: scale(.96); }
+  .q.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 800; }
 
   .day-foot {
-    display: flex; flex-wrap: wrap; gap: 4px 10px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px;
     margin-top: 9px; font-size: 11.5px; color: var(--muted);
   }
-  .day-foot b { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
-  .day-foot .rate { color: var(--accent); font-weight: 700; }
+  .day-foot .rate { color: var(--accent); font-weight: 800; font-variant-numeric: tabular-nums; }
+  .bonus {
+    background: var(--accent-soft); color: var(--accent); border-radius: 6px;
+    padding: 2px 6px; font-size: 10.5px; font-weight: 750;
+  }
+  .day-foot .calc { flex-basis: 100%; font-size: 11px; font-variant-numeric: tabular-nums; }
+  .day-err { margin-top: 6px; color: var(--danger); font-size: 11.5px; font-weight: 650; }
 
-  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 4px; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 4px; }
   .btn {
-    height: 46px; border: 1px solid var(--line); border-radius: 12px;
-    background: var(--card); color: var(--text); font-size: 14px; font-weight: 650;
-    font-family: inherit; cursor: pointer; transition: transform .06s ease, background .15s ease;
+    height: 46px; border: 1px solid var(--line); border-radius: 13px;
+    background: var(--card); color: var(--text); font-size: 14px; font-weight: 700;
+    font-family: inherit; cursor: pointer; transition: transform .06s ease, background .15s ease, opacity .15s ease;
   }
   .btn:active { transform: scale(.98); background: var(--field); }
+  .btn[disabled] { opacity: .55; pointer-events: none; }
   .btn.danger { color: var(--danger); }
 
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .btn.primary:active { background: #3563d6; }
-  .btn.link {
-    border: 0; background: transparent; color: var(--muted);
-    height: auto; padding: 8px 0 0; font-size: 12px; text-decoration: underline;
-  }
-
-  .sync { margin-top: 10px; }
-  .sync-title { font-size: 14px; font-weight: 700; margin-bottom: 9px; }
-  .sync .btn { width: 100%; }
-  .sync input {
-    width: 100%; height: 42px; padding: 0 10px; margin-bottom: 8px;
-    background: var(--field); border: 1px solid var(--line); border-radius: 10px;
-    color: var(--text); font-size: 13px; font-family: inherit;
-  }
-  .sync input::placeholder { color: var(--muted); opacity: .6; }
-  .sync input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-  .sync-status { margin-top: 9px; font-size: 11.5px; color: var(--muted); line-height: 1.45; min-height: 15px; }
-  .sync-status.ok { color: var(--money); }
-  .sync-status.err { color: var(--danger); }
   .btn.primary {
-    width: 100%; height: 50px; margin: 12px 0 8px;
-    border: 0; background: var(--accent); color: #fff; font-size: 15px;
+    width: 100%; height: 50px; margin: 12px 0 8px; border: 0;
+    background: var(--accent); color: #fff; font-size: 15px;
     box-shadow: 0 6px 18px rgba(61, 123, 253, .28);
   }
   .btn.primary:active { background: #3563d6; }
+  .btn.link {
+    border: 0; background: transparent; color: var(--muted);
+    height: auto; padding: 8px 0 0; font-size: 12px; text-decoration: underline; font-weight: 600;
+  }
 
-  .history { padding: 14px 14px 6px; }
-  .hist-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
-  .hist-head h2 { margin: 0; font-size: 15px; font-weight: 800; }
-  .hist-head span { font-size: 11px; color: var(--muted); font-weight: 600; }
-  .empty { margin: 0 0 10px; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+  .sync-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; margin-bottom: 2px; }
+  .sync-title .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--money); box-shadow: 0 0 0 3px rgba(11, 157, 90, .14); }
+  .sync-status { margin-top: 9px; font-size: 11.5px; color: var(--muted); line-height: 1.45; min-height: 15px; }
+  .sync-status.ok { color: var(--money); }
+  .sync-status.err { color: var(--danger); }
+
+  .history { padding: 14px 14px 8px; }
+  .hist-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .hist-head h2 { margin: 0; font-size: 15px; font-weight: 850; }
+  .hist-head span { font-size: 11px; color: var(--muted); font-weight: 700; }
+  .hist-hint { margin: 0 0 2px; font-size: 11px; color: var(--muted); }
+  .empty { margin: 8px 0 8px; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
 
   .chart {
     display: flex; align-items: flex-end; justify-content: center;
-    gap: 8px; height: 96px; margin: 2px 0 16px; padding-bottom: 16px;
+    gap: 8px; height: 100px; margin: 4px 0 18px; padding-bottom: 16px;
   }
   .chart:empty { display: none; }
   .bar {
     position: relative; flex: 0 1 44px; height: 100%; min-width: 0;
-    display: flex; align-items: flex-end;
+    display: flex; align-items: flex-end; cursor: pointer;
   }
   .bar i {
-    display: block; width: 100%; background: var(--accent-soft); border-radius: 6px 6px 4px 4px;
-    min-height: 4px; transition: height .25s ease;
+    display: block; width: 100%; background: var(--accent-soft); border-radius: 7px 7px 4px 4px;
+    min-height: 4px; transition: height .25s ease, background .15s ease;
   }
   .bar.top i { background: var(--accent); }
+  .bar:active i { opacity: .8; }
   .bar span {
     position: absolute; left: 0; right: 0; bottom: -16px;
     font-size: 9px; color: var(--muted); text-align: center; white-space: nowrap;
   }
 
-  .hist-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .hist-row {
+    display: flex; align-items: center; gap: 10px; padding: 10px 0;
+    border-top: 1px solid var(--line); cursor: pointer; border-radius: 8px;
+  }
+  .hist-row:active { background: var(--field); }
   .hist-row .wk { flex: 1; min-width: 0; }
-  .hist-row .wk b { display: block; font-size: 13.5px; font-weight: 700; }
+  .hist-row .wk b { display: block; font-size: 13.5px; font-weight: 750; }
   .hist-row .wk span { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
   .hist-row .val { text-align: right; }
-  .hist-row .val b { display: block; font-size: 14px; font-weight: 750; font-variant-numeric: tabular-nums; }
-  .hist-row .val span { display: block; font-size: 11px; font-weight: 650; margin-top: 2px; }
+  .hist-row .val b { display: block; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .hist-row .val span { display: block; font-size: 11px; font-weight: 700; margin-top: 2px; }
   .delta.up { color: var(--money); }
   .delta.down { color: var(--danger); }
   .del {
@@ -188,22 +218,20 @@
   }
   .del:active { background: var(--field); }
 
-
   .total {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
     background: var(--card);
     border-top: 1px solid var(--line);
-    border-radius: 18px 18px 0 0;
+    border-radius: 20px 20px 0 0;
     padding: 11px 14px calc(11px + env(safe-area-inset-bottom));
     box-shadow: 0 -8px 28px rgba(16, 24, 40, .12);
   }
   body.dark .total { box-shadow: 0 -8px 28px rgba(0, 0, 0, .5); }
   .total-inner { max-width: 520px; margin: 0 auto; }
-  .total-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
-  .total-head > span:first-child {
-    font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
-  }
-  .grand { font-size: 27px; font-weight: 850; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .total-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .total-label { font-size: 10.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); line-height: 1.3; }
+  .total-label small { display: block; margin-top: 2px; font-size: 10px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .grand { font-size: 28px; font-weight: 850; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
   .total-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 8px; }
   .total-grid div { min-width: 0; }
   .total-grid i {
@@ -211,27 +239,59 @@
     text-transform: uppercase; letter-spacing: .03em; white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis;
   }
-  .total-grid b { font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .total-grid b { font-size: 12.5px; font-weight: 750; font-variant-numeric: tabular-nums; }
 
   .toast {
-    position: fixed; left: 50%; bottom: 200px; transform: translate(-50%, 12px);
-    background: #101828; color: #fff; font-size: 13px; font-weight: 600;
-    padding: 9px 15px; border-radius: 10px; opacity: 0; pointer-events: none;
+    position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 12px);
+    display: flex; align-items: center; gap: 10px;
+    max-width: calc(100vw - 32px);
+    background: #101828; color: #fff; font-size: 13px; font-weight: 650;
+    padding: 6px 8px 6px 15px; border-radius: 12px;
+    opacity: 0; pointer-events: none;
     transition: opacity .18s ease, transform .18s ease; z-index: 30;
   }
-  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .toast-act {
+    flex: none; border: 0; border-radius: 8px; background: rgba(255, 255, 255, .1);
+    color: #9dbcff; font-family: inherit; font-size: 12.5px; font-weight: 800;
+    padding: 7px 10px; cursor: pointer;
+  }
+  .toast-act:active { background: rgba(255, 255, 255, .18); }
+
+  dialog {
+    border: 0; padding: 0; width: min(440px, calc(100vw - 32px));
+    border-radius: 20px; background: var(--card); color: var(--text);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .35);
+  }
+  dialog::backdrop { background: rgba(8, 14, 26, .5); }
+  .sheet { padding: 20px 20px 10px; }
+  .sheet h2 { margin: 0 0 12px; font-size: 17px; font-weight: 850; letter-spacing: -.01em; }
+  .sheet ul { margin: 0 0 16px; padding-left: 18px; font-size: 13px; line-height: 1.65; }
+  .sheet li b { color: var(--accent); }
+  .sheet .btn.primary { margin: 0 0 10px; }
 
   @media (max-width: 360px) {
     .total-grid b { font-size: 11.5px; }
     .grand { font-size: 24px; }
+    .day { padding: 12px 11px 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
   }
 </style>
 </head>
 <body>
 <div class="app">
   <header class="top">
-    <h1>Калькулятор смен</h1>
-    <p>120 ₽/ч · от 10 ч надбавка +60 ₽/ч · ПН и ВС +15 ₽/ч</p>
+    <div>
+      <h1>Калькулятор смен</h1>
+      <p class="top-sub" id="weekLine">ПН–ВС</p>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="themeBtn" type="button" aria-label="Переключить тему">☾</button>
+      <button class="icon-btn" id="rulesBtn" type="button" aria-label="Как считается">?</button>
+    </div>
   </header>
 
   <section class="card order">
@@ -252,13 +312,8 @@
   </div>
 
   <section class="card sync">
-    <div class="sync-title">Отчёт в Telegram</div>
-    <div id="syncSetup">
-      <input id="apiUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false"
-             placeholder="https://ваш-worker.workers.dev" aria-label="Адрес сервера отчётов">
-      <button class="btn primary" id="saveUrlBtn" type="button">Подключить</button>
-    </div>
-    <div id="syncReady" hidden>
+    <div class="sync-title"><span class="dot"></span>Отчёт в Telegram</div>
+    <div id="syncReady">
       <button class="btn primary" id="sendBtn" type="button">Прислать отчёт в бот</button>
       <div><button class="btn link" id="pingBtn" type="button">проверить связь</button></div>
     </div>
@@ -270,6 +325,7 @@
       <h2>История недель</h2>
       <span id="histCount"></span>
     </div>
+    <p class="hist-hint" id="histHint" hidden>Нажмите неделю, чтобы подставить её смены в калькулятор.</p>
     <div class="chart" id="chart"></div>
     <div id="histList"></div>
   </section>
@@ -278,8 +334,8 @@
 <div class="total">
   <div class="total-inner">
     <div class="total-head">
-      <span>Итого за неделю</span>
-      <span class="grand" id="grand">0 ₽</span>
+      <div class="total-label">Итого за неделю<small id="tSub">0 из 7 дней</small></div>
+      <b class="grand" id="grand">0 ₽</b>
     </div>
     <div class="total-grid">
       <div><i>Часы</i><b id="tHours">0 ч</b></div>
@@ -292,7 +348,22 @@
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<dialog id="rules" aria-labelledby="rulesTitle">
+  <div class="sheet">
+    <h2 id="rulesTitle">Как считается</h2>
+    <ul>
+      <li>Базовая ставка — <b>120 ₽/ч</b>.</li>
+      <li>Смена от 10 часов — надбавка <b>+60 ₽/ч</b>, итого 180 ₽/ч.</li>
+      <li>Понедельник и воскресенье — <b>+15 ₽/ч</b>.</li>
+      <li>Заказы — количество × цена заказа.</li>
+      <li>«Погода» и «Счастливые» — доплаты, прибавляются к дню.</li>
+      <li>Неделя считается <b>с понедельника по воскресенье</b>.</li>
+    </ul>
+    <form method="dialog"><button class="btn primary" type="submit">Понятно</button></form>
+  </div>
+</dialog>
 
 <script>
 /* Мост к Telegram без внешнего SDK: работает, даже если telegram.org недоступен. */
@@ -398,13 +469,16 @@ const DAYS = [
 
 const BASE = 120, LONG_BONUS = 60, DAY_BONUS = 15;
 const STORAGE_KEY = 'calc-smen-v1';
+const THEME_KEY = 'calc-smen-theme';
 const tg = window.TGBridge || null;
+const todayKey = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date().getDay()];
 
 const el = id => document.getElementById(id);
 const fmt = n => {
   const v = Math.round(n * 100) / 100;
   return v.toLocaleString('ru-RU', { maximumFractionDigits: v % 1 ? 2 : 0 }) + ' ₽';
 };
+const qty = n => (Math.round(n * 100) / 100).toLocaleString('ru-RU');
 const num = id => {
   const input = el(id);
   if (!input) return 0;
@@ -413,26 +487,34 @@ const num = id => {
 };
 
 el('days').innerHTML = DAYS.map(d => `
-  <section class="card day" data-key="${d.key}">
+  <section class="card day${d.key === todayKey ? ' today' : ''}" data-key="${d.key}">
     <div class="day-head">
-      <div class="day-title">${d.name}${d.bonus ? '<span class="tag">+15 ₽/ч</span>' : ''}</div>
+      <div class="day-title">${d.name}${d.bonus ? '<span class="tag">+15 ₽/ч</span>' : ''}${d.key === todayKey ? '<span class="tag today">сегодня</span>' : ''}</div>
       <div class="day-sum" id="sum_${d.key}">0 ₽</div>
     </div>
     <div class="fields">
       <label class="field"><span>Часы</span>
-        <input class="cell" id="h_${d.key}" type="number" min="0" step="0.5" inputmode="decimal" placeholder="0"></label>
+        <input class="cell" id="h_${d.key}" type="number" min="0" step="0.5" inputmode="decimal" placeholder="0" aria-label="Часы, ${d.name}"></label>
       <label class="field"><span>Заказы</span>
-        <input class="cell" id="o_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+        <input class="cell" id="o_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Заказы, ${d.name}"></label>
       <label class="field"><span>Погода, ₽</span>
-        <input class="cell" id="w_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+        <input class="cell" id="w_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Погода, ${d.name}"></label>
       <label class="field"><span>Счастл., ₽</span>
-        <input class="cell" id="x_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+        <input class="cell" id="x_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Счастливые, ${d.name}"></label>
+    </div>
+    <div class="chips">
+      <button class="q" type="button" data-hours="8">8 ч</button>
+      <button class="q" type="button" data-hours="10">10 ч</button>
+      <button class="q" type="button" data-hours="12">12 ч</button>
+      <button class="q" type="button" data-add="1">+1 ч</button>
     </div>
     <div class="day-foot">
       <span class="rate" id="rate_${d.key}">120 ₽/ч</span>
-      <span>часы <b id="hp_${d.key}">0 ₽</b></span>
-      <span>заказы <b id="op_${d.key}">0 ₽</b></span>
+      <span class="bonus" id="b60_${d.key}" hidden>+60 за 10 ч</span>
+      <span class="bonus" id="bday_${d.key}" hidden>+15 ${d.name}</span>
+      <span class="calc" id="math_${d.key}">0 ч × 120 ₽ = 0 ₽</span>
     </div>
+    <div class="day-err" id="err_${d.key}" hidden></div>
   </section>`).join('');
 
 function computeAll() {
@@ -476,34 +558,66 @@ function computeAll() {
 function calc() {
   const r = computeAll();
 
-  r.rows.forEach(row => {
+  r.rows.forEach((row, i) => {
+    const day = DAYS[i];
+    let math = qty(row.h) + ' ч × ' + row.rate + ' ₽ = ' + fmt(row.hourPay);
+    if (row.o > 0) math += ' · ' + qty(row.o) + ' зак. × ' + qty(r.perOrder) + ' ₽ = ' + fmt(row.orderPay);
+    if (row.w > 0) math += ' · погода ' + fmt(row.w);
+    if (row.x > 0) math += ' · счастл. ' + fmt(row.x);
+
     el('rate_' + row.key).textContent = row.rate + ' ₽/ч';
-    el('hp_' + row.key).textContent = fmt(row.hourPay);
-    el('op_' + row.key).textContent = fmt(row.orderPay);
+    el('b60_' + row.key).hidden = row.h < 10;
+    el('bday_' + row.key).hidden = !day.bonus;
+    el('math_' + row.key).textContent = math;
     el('sum_' + row.key).textContent = fmt(row.total);
   });
 
+  document.querySelectorAll('.q[data-hours]').forEach(b => {
+    const key = b.closest('.day').dataset.key;
+    const h = num('h_' + key);
+    b.classList.toggle('on', h > 0 && Number(b.dataset.hours) === h);
+  });
+
+  const filled = r.rows.filter(x => x.h || x.o || x.w || x.x).length;
+
   el('grand').textContent = fmt(r.total);
-  el('tHours').textContent = (Math.round(r.hours * 100) / 100).toLocaleString('ru-RU') + ' ч';
-  el('tOrders').textContent = (Math.round(r.orders * 100) / 100).toLocaleString('ru-RU') + ' шт';
+  el('tHours').textContent = qty(r.hours) + ' ч';
+  el('tOrders').textContent = qty(r.orders) + ' шт';
   el('tHourPay').textContent = fmt(r.hourPay);
   el('tOrderPay').textContent = fmt(r.orderPay);
   el('tWeather').textContent = fmt(r.weather);
   el('tHappy').textContent = fmt(r.happy);
+  el('tSub').textContent = weekLabel(mondayKey(new Date())) + ' · ' + filled + ' из 7 дней';
+}
+
+function snapshotCurrent() {
+  const data = { orderPrice: el('orderPrice').value, days: {} };
+  DAYS.forEach(d => {
+    data.days[d.key] = {
+      h: el('h_' + d.key).value,
+      o: el('o_' + d.key).value,
+      w: el('w_' + d.key).value,
+      x: el('x_' + d.key).value
+    };
+  });
+  return data;
+}
+
+function applySnapshot(data) {
+  if (!data) return;
+  if (data.orderPrice != null) el('orderPrice').value = data.orderPrice;
+  DAYS.forEach(d => {
+    const day = (data.days && data.days[d.key]) || {};
+    el('h_' + d.key).value = day.h == null ? '' : day.h;
+    el('o_' + d.key).value = day.o == null ? '' : day.o;
+    el('w_' + d.key).value = day.w == null ? '' : day.w;
+    el('x_' + d.key).value = day.x == null ? '' : day.x;
+  });
 }
 
 function save() {
   try {
-    const data = { orderPrice: el('orderPrice').value, days: {} };
-    DAYS.forEach(d => {
-      data.days[d.key] = {
-        h: el('h_' + d.key).value,
-        o: el('o_' + d.key).value,
-        w: el('w_' + d.key).value,
-        x: el('x_' + d.key).value
-      };
-    });
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshotCurrent()));
   } catch (e) { /* хранилище недоступно */ }
 }
 
@@ -511,21 +625,13 @@ function restore() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return;
-    const data = JSON.parse(raw);
-    if (data.orderPrice != null) el('orderPrice').value = data.orderPrice;
-    DAYS.forEach(d => {
-      const day = data.days && data.days[d.key];
-      if (!day) return;
-      el('h_' + d.key).value = day.h == null ? '' : day.h;
-      el('o_' + d.key).value = day.o == null ? '' : day.o;
-      el('w_' + d.key).value = day.w == null ? '' : day.w;
-      el('x_' + d.key).value = day.x == null ? '' : day.x;
-    });
+    applySnapshot(JSON.parse(raw));
   } catch (e) { /* повреждённые данные */ }
 }
 
 const HISTORY_KEY = 'calc-smen-history-v1';
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+const MONTHS_FULL = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 
 function loadHistory() {
   try {
@@ -547,30 +653,22 @@ function mondayKey(date) {
   return d.getFullYear() + '-' + m + '-' + day;
 }
 
-function weekLabel(key) {
+function weekLabel(key, full) {
+  const names = full ? MONTHS_FULL : MONTHS;
   const start = new Date(key + 'T00:00:00');
   const end = new Date(start);
   end.setDate(start.getDate() + 6);
   const left = start.getMonth() === end.getMonth()
     ? start.getDate()
-    : start.getDate() + ' ' + MONTHS[start.getMonth()];
-  return left + '–' + end.getDate() + ' ' + MONTHS[end.getMonth()];
+    : start.getDate() + ' ' + names[start.getMonth()];
+  return left + '–' + end.getDate() + ' ' + names[end.getMonth()];
 }
 
 function buildSnapshot() {
   const r = computeAll();
-  const days = {};
-  DAYS.forEach(d => {
-    days[d.key] = {
-      h: el('h_' + d.key).value,
-      o: el('o_' + d.key).value,
-      w: el('w_' + d.key).value,
-      x: el('x_' + d.key).value
-    };
-  });
   return {
     orderPrice: el('orderPrice').value,
-    days: days,
+    days: snapshotCurrent().days,
     hours: r.hours,
     orders: r.orders,
     hourPay: r.hourPay,
@@ -586,7 +684,9 @@ function renderHistory() {
   const keys = Object.keys(hist).sort().reverse();
   const chart = el('chart');
   const list = el('histList');
+  const hint = el('histHint');
   el('histCount').textContent = keys.length ? keys.length + ' нед.' : '';
+  if (hint) hint.hidden = !keys.length;
 
   if (!keys.length) {
     chart.innerHTML = '';
@@ -601,7 +701,7 @@ function renderHistory() {
     const height = Math.max(4, Math.round(total / max * 100));
     const d = new Date(k + 'T00:00:00');
     const label = String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0');
-    return '<div class="bar' + (total === max ? ' top' : '') + '">' +
+    return '<div class="bar' + (total === max ? ' top' : '') + '" data-key="' + k + '" role="button" tabindex="0" aria-label="Открыть неделю ' + weekLabel(k) + '">' +
       '<i style="height:' + height + '%"></i><span>' + label + '</span></div>';
   }).join('');
 
@@ -617,7 +717,7 @@ function renderHistory() {
     }
     const hours = Math.round((w.hours || 0) * 100) / 100;
     const orders = Math.round((w.orders || 0) * 100) / 100;
-    return '<div class="hist-row">' +
+    return '<div class="hist-row" data-key="' + k + '" role="button" tabindex="0" aria-label="Подставить неделю ' + weekLabel(k) + ' в калькулятор">' +
       '<div class="wk"><b>' + weekLabel(k) + '</b><span>' +
         hours.toLocaleString('ru-RU') + ' ч · ' + orders.toLocaleString('ru-RU') + ' зак.</span></div>' +
       '<div class="val"><b>' + fmt(w.total || 0) + '</b>' + delta + '</div>' +
@@ -625,8 +725,17 @@ function renderHistory() {
     '</div>';
   }).join('');
 
+  list.querySelectorAll('.hist-row').forEach(row => {
+    const key = row.dataset.key;
+    row.addEventListener('click', () => openWeek(key));
+    row.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openWeek(key); }
+    });
+  });
+
   list.querySelectorAll('.del').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
       const key = btn.dataset.key;
       if (!window.confirm('Удалить неделю ' + weekLabel(key) + ' из истории?')) return;
       const next = loadHistory();
@@ -636,27 +745,76 @@ function renderHistory() {
       toast('Удалено');
     });
   });
+
+  chart.querySelectorAll('.bar').forEach(bar => {
+    const key = bar.dataset.key;
+    bar.addEventListener('click', () => openWeek(key));
+    bar.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openWeek(key); }
+    });
+  });
+}
+
+function openWeek(key) {
+  const hist = loadHistory();
+  const w = hist[key];
+  if (!w) return;
+  if (computeAll().total > 0 && !window.confirm('Подставить смены за ' + weekLabel(key) + ' вместо текущих?')) return;
+  const backup = snapshotCurrent();
+  applySnapshot(w);
+  calc();
+  save();
+  validateAll();
+  haptic('light');
+  toast('Неделя ' + weekLabel(key), 'Вернуть', () => {
+    applySnapshot(backup);
+    calc();
+    save();
+    validateAll();
+    toast('Прежние данные возвращены');
+  }, 4500);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 let toastTimer = null;
-function toast(text) {
+function toast(text, actionLabel, actionFn, ms) {
   const t = el('toast');
-  t.textContent = text;
+  t.innerHTML = '';
+  const label = document.createElement('span');
+  label.textContent = text;
+  t.appendChild(label);
+  if (actionLabel && actionFn) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toast-act';
+    b.textContent = actionLabel;
+    b.addEventListener('click', () => {
+      hideToast();
+      actionFn();
+    });
+    t.appendChild(b);
+  }
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+  toastTimer = setTimeout(hideToast, ms || 1800);
+}
+
+function hideToast() {
+  el('toast').classList.remove('show');
+  clearTimeout(toastTimer);
 }
 
 function summaryText() {
-  const lines = ['Калькулятор смен — итог за неделю'];
-  DAYS.forEach(d => {
-    if (num('h_' + d.key) || num('o_' + d.key) || num('w_' + d.key) || num('x_' + d.key)) {
-      lines.push(d.name + ': ' + el('sum_' + d.key).textContent);
+  const r = computeAll();
+  const lines = ['Калькулятор смен · неделя ' + weekLabel(mondayKey(new Date()), true)];
+  r.rows.forEach((row, i) => {
+    if (row.h || row.o || row.w || row.x) {
+      lines.push(DAYS[i].name + ': ' + qty(row.h) + ' ч · ' + fmt(row.total));
     }
   });
   lines.push('');
-  lines.push('ИТОГО: ' + el('grand').textContent);
-  lines.push('Часы: ' + el('tHours').textContent + ' · Заказы: ' + el('tOrders').textContent);
+  lines.push('ИТОГО: ' + fmt(r.total));
+  lines.push('Часы: ' + qty(r.hours) + ' ч · Заказы: ' + qty(r.orders) + ' шт');
   return lines.join('\n');
 }
 
@@ -667,12 +825,64 @@ function haptic(type) {
   } catch (e) { /* старый клиент */ }
 }
 
+function checkField(input) {
+  if (!input) return '';
+  const raw = String(input.value).trim().replace(',', '.');
+  if (!raw) return '';
+  const v = parseFloat(raw);
+  if (isNaN(v)) return 'Введите число';
+  if (v < 0) return 'Не может быть меньше нуля';
+  if (input.id.indexOf('h_') === 0 && v > 24) return 'В сутках не больше 24 часов';
+  return '';
+}
+
+function validateAll() {
+  let problems = 0;
+  DAYS.forEach(d => {
+    const messages = [];
+    ['h', 'o', 'w', 'x'].forEach(p => {
+      const input = el(p + '_' + d.key);
+      const msg = checkField(input);
+      input.classList.toggle('invalid', !!msg);
+      if (msg) {
+        input.setAttribute('aria-invalid', 'true');
+        messages.push(msg);
+        problems++;
+      } else {
+        input.removeAttribute('aria-invalid');
+      }
+    });
+    const node = el('err_' + d.key);
+    node.textContent = messages[0] || '';
+    node.hidden = !messages.length;
+  });
+  return problems;
+}
+
 document.addEventListener('input', e => {
-  if (e.target.matches('input')) {
-    calc();
-    save();
-    if (e.target.id !== 'apiUrl') scheduleAutoSync();
+  if (!e.target.matches('input')) return;
+  calc();
+  save();
+  validateAll();
+  scheduleAutoSync();
+});
+
+el('days').addEventListener('click', e => {
+  const btn = e.target.closest('.q');
+  if (!btn) return;
+  const key = btn.closest('.day').dataset.key;
+  const input = el('h_' + key);
+  if (btn.dataset.add) {
+    const next = Math.min(24, (num('h_' + key) || 0) + Number(btn.dataset.add));
+    input.value = String(next);
+  } else {
+    input.value = btn.dataset.hours;
   }
+  calc();
+  save();
+  validateAll();
+  scheduleAutoSync();
+  haptic('light');
 });
 
 el('copyBtn').addEventListener('click', () => {
@@ -703,11 +913,19 @@ function fallbackCopy(text, done) {
 }
 
 el('resetBtn').addEventListener('click', () => {
+  const backup = snapshotCurrent();
   document.querySelectorAll('input.cell').forEach(i => { i.value = ''; });
   calc();
   save();
+  validateAll();
   haptic('success');
-  toast('Очищено');
+  toast('Очищено', 'Отменить', () => {
+    applySnapshot(backup);
+    calc();
+    save();
+    validateAll();
+    toast('Возвращено');
+  }, 4500);
 });
 
 el('saveBtn').addEventListener('click', () => {
@@ -757,6 +975,7 @@ if (!SAME_ORIGIN) {
   } catch (e) { apiUrl = DEFAULT_API; }
 }
 let autoSyncTimer = null;
+let sending = false;
 
 function weekStartISO() {
   const now = new Date();
@@ -784,13 +1003,10 @@ function setSyncStatus(text, kind) {
 }
 
 function paintSync() {
-  const setup = el('syncSetup');
   const ready = el('syncReady');
-  if (!setup || !ready) return;
-  setup.hidden = true;
-  ready.hidden = false;
+  if (ready) ready.hidden = false;
   if (!el('syncStatus').textContent) {
-    setSyncStatus('Подключено: ' + (apiUrl ? apiUrl.replace(/^https?:\/\//, '') : location.host));
+    setSyncStatus('Нажмите кнопку — итог за неделю придёт в чат с ботом.');
   }
 }
 
@@ -848,28 +1064,28 @@ function scheduleAutoSync() {
   autoSyncTimer = setTimeout(() => { postReport('save'); }, 4000);
 }
 
-el('saveUrlBtn').addEventListener('click', () => {
-  const value = (el('apiUrl').value || '').trim().replace(/\/+$/, '');
-  if (!/^https:\/\/\S+$/i.test(value)) {
-    setSyncStatus('Адрес должен начинаться с https://', 'err');
+el('sendBtn').addEventListener('click', async () => {
+  if (sending) return;
+  if (validateAll()) {
+    setSyncStatus('Исправьте выделенные поля — и попробуйте снова.', 'err');
+    toast('Проверьте выделенные поля');
     return;
   }
-  apiUrl = value;
-  try { localStorage.setItem(API_KEY, apiUrl); } catch (e) {}
-  el('apiUrl').value = '';
-  setSyncStatus('');
-  paintSync();
-  haptic('light');
-});
-
-el('sendBtn').addEventListener('click', async () => {
+  sending = true;
+  const btn = el('sendBtn');
+  btn.disabled = true;
   setSyncStatus('Отправляю…');
-  const res = await postReport('report');
-  if (res.ok) {
-    setSyncStatus('Готово — отчёт пришёл в чат с ботом', 'ok');
-    haptic('success');
-  } else {
-    setSyncStatus(describeError(res.reason, res.detail), 'err');
+  try {
+    const res = await postReport('report');
+    if (res.ok) {
+      setSyncStatus('Готово — отчёт пришёл в чат с ботом', 'ok');
+      haptic('success');
+    } else {
+      setSyncStatus(describeError(res.reason, res.detail), 'err');
+    }
+  } finally {
+    sending = false;
+    btn.disabled = false;
   }
 });
 
@@ -894,18 +1110,62 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') postReport('save');
 });
 
+/* ---------- Тема ---------- */
+let themeOverride = null;
+try {
+  themeOverride = localStorage.getItem(THEME_KEY);
+} catch (e) { themeOverride = null; }
+
+function isDark() {
+  if (themeOverride === 'dark') return true;
+  if (themeOverride === 'light') return false;
+  if (tg) return tg.colorScheme() === 'dark';
+  return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+}
+
 function applyTheme() {
-  const dark = tg
-    ? tg.colorScheme() === 'dark'
-    : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const dark = isDark();
   document.body.classList.toggle('dark', dark);
-  const bg = dark ? '#0e1420' : '#eef1f7';
+  const bg = dark ? '#0b1220' : '#f2f5fb';
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', bg);
   if (tg) {
     tg.header(bg);
     tg.background(bg);
   }
+  const btn = el('themeBtn');
+  if (btn) {
+    btn.textContent = dark ? '☀' : '☾';
+    btn.setAttribute('aria-label', dark ? 'Включить светлую тему' : 'Включить тёмную тему');
+  }
+}
+
+el('themeBtn').addEventListener('click', () => {
+  themeOverride = isDark() ? 'light' : 'dark';
+  try { localStorage.setItem(THEME_KEY, themeOverride); } catch (e) {}
+  applyTheme();
+  haptic('light');
+});
+
+if (window.matchMedia) {
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  const onChange = () => { if (!themeOverride) applyTheme(); };
+  if (mq.addEventListener) mq.addEventListener('change', onChange);
+  else if (mq.addListener) mq.addListener(onChange);
+}
+
+/* ---------- Правила ---------- */
+el('rulesBtn').addEventListener('click', () => {
+  const d = el('rules');
+  if (d && typeof d.showModal === 'function') d.showModal();
+  else toast('120 ₽/ч · от 10 ч +60 · ПН/ВС +15');
+});
+
+const rulesDialog = el('rules');
+if (rulesDialog) {
+  rulesDialog.addEventListener('click', e => {
+    if (e.target === rulesDialog) rulesDialog.close();
+  });
 }
 
 if (tg) {
@@ -915,13 +1175,11 @@ if (tg) {
 
 applyTheme();
 restore();
+validateAll();
 calc();
 paintSync();
 renderHistory();
-
-const todayKey = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date().getDay()];
-const todayCard = document.querySelector('.day[data-key="' + todayKey + '"]');
-if (todayCard) todayCard.classList.add('today');
+el('weekLine').textContent = 'ПН–ВС · ' + weekLabel(mondayKey(new Date()), true);
 </script>
 </body>
 </html>
