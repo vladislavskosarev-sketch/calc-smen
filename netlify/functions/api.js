@@ -1,0 +1,44 @@
+/**
+ * Прослойка Netlify: принимает запросы приложения и пересылает их в Cloudflare Worker.
+ *
+ * Зачем: домен *.workers.dev блокируется российскими провайдерами (сброс TLS),
+ * поэтому телефон не может достучаться до воркера напрямую. Домен *.netlify.app
+ * из РФ открывается, а до Cloudflare запрос доходит уже с серверов Netlify.
+ *
+ * Маршрут настраивается в netlify.toml: /api/* -> /.netlify/functions/api/:splat
+ */
+
+const WORKER = 'https://calc-smen.vladislavskosarev.workers.dev';
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Max-Age': '86400',
+  'Content-Type': 'application/json; charset=utf-8'
+};
+
+exports.handler = async (event) => {
+  if (event.httpMethod === 'OPTIONS') {
+    return { statusCode: 204, headers: CORS, body: '' };
+  }
+
+  const path = (event.path || '').replace(/^\/api/, '') || '/';
+  const target = WORKER + '/api' + path;
+
+  try {
+    const res = await fetch(target, {
+      method: event.httpMethod,
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: event.httpMethod === 'POST' ? (event.body || '') : undefined
+    });
+    const text = await res.text();
+    return { statusCode: res.status, headers: CORS, body: text };
+  } catch (e) {
+    return {
+      statusCode: 502,
+      headers: CORS,
+      body: JSON.stringify({ ok: false, error: 'upstream', detail: String((e && e.message) || e) })
+    };
+  }
+};
