@@ -27,10 +27,16 @@ exports.handler = async (event) => {
   const target = WORKER + '/api' + path;
 
   try {
+    let body;
+    if (event.httpMethod === 'POST') {
+      body = event.body || '';
+      if (event.isBase64Encoded) body = Buffer.from(body, 'base64').toString('utf8');
+    }
+
     const res = await fetch(target, {
       method: event.httpMethod,
       headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-      body: event.httpMethod === 'POST' ? (event.body || '') : undefined
+      body: body
     });
     const text = await res.text();
     return { statusCode: res.status, headers: CORS, body: text };
