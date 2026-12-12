@@ -260,6 +260,7 @@
     </div>
     <div id="syncReady" hidden>
       <button class="btn primary" id="sendBtn" type="button">Прислать отчёт в бот</button>
+      <div><button class="btn link" id="pingBtn" type="button">проверить связь</button></div>
     </div>
     <div class="sync-status" id="syncStatus"></div>
   </section>
@@ -732,8 +733,23 @@ document.addEventListener('focusin', e => {
 /* ---------- Отчёт в Telegram ---------- */
 const API_KEY = 'calc-smen-api';
 const DEFAULT_API = 'https://calc-smen.vladislavskosarev.workers.dev';
-let apiUrl = '';
-try { apiUrl = localStorage.getItem(API_KEY) || DEFAULT_API; } catch (e) { apiUrl = DEFAULT_API; }
+
+function normalizeApi(value) {
+  let v = String(value == null ? '' : value).trim().replace(/\/+$/, '');
+  if (!v) return '';
+  if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+  try {
+    const u = new URL(v);
+    if (!/^[a-z0-9.-]+$/i.test(u.hostname) || u.hostname.indexOf('.') < 0) return '';
+    return u.origin;
+  } catch (e) { return ''; }
+}
+
+let apiUrl = DEFAULT_API;
+try {
+  apiUrl = normalizeApi(localStorage.getItem(API_KEY)) || DEFAULT_API;
+  localStorage.setItem(API_KEY, apiUrl);
+} catch (e) { apiUrl = DEFAULT_API; }
 let autoSyncTimer = null;
 
 function weekStartISO() {
@@ -795,7 +811,8 @@ async function postReport(mode) {
     if (!res.ok || !data.ok) return { ok: false, reason: data.error || ('http_' + res.status) };
     return { ok: true, data: data };
   } catch (e) {
-    return { ok: false, reason: 'network', detail: (e && (e.name + ' ' + e.message)) || 'fetch failed' };
+    const host = apiUrl.replace(/^https?:\/\//i, '');
+    return { ok: false, reason: 'network', detail: ((e && e.message) || 'fetch failed') + ' · ' + host };
   }
 }
 
@@ -836,6 +853,23 @@ el('sendBtn').addEventListener('click', async () => {
     haptic('success');
   } else {
     setSyncStatus(describeError(res.reason, res.detail), 'err');
+  }
+});
+
+el('pingBtn').addEventListener('click', async () => {
+  setSyncStatus('Проверяю связь…');
+  const started = Date.now();
+  try {
+    const res = await fetch(apiUrl + '/api/health', { cache: 'no-store' });
+    const text = await res.text();
+    const ms = Date.now() - started;
+    if (res.ok && text.indexOf('ok') >= 0) {
+      setSyncStatus('Связь есть: ' + res.status + ' за ' + ms + ' мс', 'ok');
+    } else {
+      setSyncStatus('Сервер ответил ' + res.status + ' за ' + ms + ' мс', 'err');
+    }
+  } catch (e) {
+    setSyncStatus('Связи нет: ' + ((e && e.message) || 'fetch failed') + ' · ' + apiUrl.replace(/^https?:\/\//i, ''), 'err');
   }
 });
 
