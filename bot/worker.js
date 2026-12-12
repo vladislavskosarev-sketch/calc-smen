@@ -48,6 +48,16 @@ function toHex(bytes) {
   return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** base64url (без паддинга) -> строка UTF-8. */
+function fromBase64Url(value) {
+  const s = String(value).replace(/-/g, '+').replace(/_/g, '/');
+  const pad = s.length % 4 ? '='.repeat(4 - (s.length % 4)) : '';
+  const binary = atob(s + pad);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
 async function hmac(keyBytes, msgBytes) {
   const key = await crypto.subtle.importKey(
     'raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
@@ -229,12 +239,21 @@ export default {
       return json({ ok: true });
     }
 
-    if (request.method !== 'POST' || (url.pathname !== '/api/save' && url.pathname !== '/api/report')) {
+    if (url.pathname !== '/api/save' && url.pathname !== '/api/report') {
       return json({ ok: false, error: 'not_found' }, 404);
     }
 
     let payload = null;
-    try { payload = await request.json(); } catch (e) { payload = null; }
+    if (request.method === 'GET') {
+      const d = url.searchParams.get('d');
+      if (d) {
+        try { payload = JSON.parse(fromBase64Url(d)); } catch (e) { payload = null; }
+      }
+    } else if (request.method === 'POST') {
+      try { payload = await request.json(); } catch (e) { payload = null; }
+    } else {
+      return json({ ok: false, error: 'not_found' }, 404);
+    }
     if (!payload) return json({ ok: false, error: 'bad_json' }, 400);
 
     const user = await verifyInitData(payload.initData, env.BOT_TOKEN);
