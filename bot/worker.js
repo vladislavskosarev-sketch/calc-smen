@@ -239,6 +239,20 @@ export default {
       return json({ ok: true });
     }
 
+    // Самопроверка: жив ли токен и достаёт ли воркер до Telegram. Токен наружу не отдаётся.
+    if (request.method === 'GET' && url.pathname === '/api/selftest') {
+      try {
+        const res = await fetch('https://api.telegram.org/bot' + env.BOT_TOKEN + '/getMe');
+        const data = await res.json();
+        if (data && data.ok) {
+          return json({ ok: true, bot: data.result.username || null });
+        }
+        return json({ ok: false, error: (data && data.description) || 'telegram_error' });
+      } catch (e) {
+        return json({ ok: false, error: 'network', detail: String((e && e.message) || e) });
+      }
+    }
+
     if (url.pathname !== '/api/save' && url.pathname !== '/api/report') {
       return json({ ok: false, error: 'not_found' }, 404);
     }
