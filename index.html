@@ -260,7 +260,6 @@
     </div>
     <div id="syncReady" hidden>
       <button class="btn primary" id="sendBtn" type="button">Прислать отчёт в бот</button>
-      <div><button class="btn link" id="changeUrlBtn" type="button">изменить адрес сервера</button></div>
     </div>
     <div class="sync-status" id="syncStatus"></div>
   </section>
@@ -788,7 +787,7 @@ async function postReport(mode) {
   try {
     const res = await fetch(apiUrl.replace(/\/+$/, '') + (mode === 'report' ? '/api/report' : '/api/save'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
       body: body
     });
     let data = {};
@@ -796,15 +795,15 @@ async function postReport(mode) {
     if (!res.ok || !data.ok) return { ok: false, reason: data.error || ('http_' + res.status) };
     return { ok: true, data: data };
   } catch (e) {
-    return { ok: false, reason: 'network' };
+    return { ok: false, reason: 'network', detail: (e && (e.name + ' ' + e.message)) || 'fetch failed' };
   }
 }
 
-function describeError(reason) {
+function describeError(reason, detail) {
   if (reason === 'no_init_data') return 'Откройте приложение кнопкой в боте — без этого Telegram не подтвердит вход.';
   if (reason === 'expired') return 'Сессия устарела. Закройте приложение и откройте заново.';
   if (reason === 'bad_signature') return 'Сервер не принял подпись Telegram. Проверьте токен бота в настройках Worker.';
-  if (reason === 'network') return 'Нет связи с сервером. Проверьте адрес и интернет.';
+  if (reason === 'network') return 'Нет связи с сервером' + (detail ? ' (' + detail + ')' : '') + '. Проверьте интернет.';
   if (reason === 'empty_week') return 'За эту неделю пока нет данных.';
   return 'Не получилось отправить: ' + reason;
 }
@@ -829,14 +828,6 @@ el('saveUrlBtn').addEventListener('click', () => {
   haptic('light');
 });
 
-el('changeUrlBtn').addEventListener('click', () => {
-  apiUrl = '';
-  try { localStorage.removeItem(API_KEY); } catch (e) {}
-  setSyncStatus('');
-  paintSync();
-  el('apiUrl').focus();
-});
-
 el('sendBtn').addEventListener('click', async () => {
   setSyncStatus('Отправляю…');
   const res = await postReport('report');
@@ -844,7 +835,7 @@ el('sendBtn').addEventListener('click', async () => {
     setSyncStatus('Готово — отчёт пришёл в чат с ботом', 'ok');
     haptic('success');
   } else {
-    setSyncStatus(describeError(res.reason), 'err');
+    setSyncStatus(describeError(res.reason, res.detail), 'err');
   }
 });
 
