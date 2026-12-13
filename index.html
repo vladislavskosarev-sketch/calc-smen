@@ -45,7 +45,7 @@
     background: radial-gradient(130% 60% at 50% -12%, var(--bg-tint) 0%, rgba(255, 255, 255, 0) 62%), var(--bg);
     background-attachment: fixed;
     color: var(--text);
-    padding: 16px 12px 250px;
+    padding: 16px 12px 280px;
     font-size: 15px;
     line-height: 1.35;
     -webkit-text-size-adjust: 100%;
@@ -71,6 +71,25 @@
     box-shadow: var(--shadow);
     margin-bottom: 10px;
   }
+
+  .company-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .company-label { font-size: 14px; font-weight: 750; }
+  .company-chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .company-chip {
+    height: 32px; padding: 0 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--field); color: var(--muted);
+    font-family: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+  }
+  .company-chip:active { transform: scale(.97); }
+  .company-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 800; }
+  .company-extra {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--line);
+  }
+  .company-extra[hidden] { display: none; }
+  .company-field { font-size: 12px; font-weight: 650; color: var(--muted); min-width: 0; }
+  .company-field small { display: block; font-weight: 500; font-size: 10.5px; margin-top: 2px; }
 
   .order { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .order-label { font-size: 14px; font-weight: 750; }
@@ -232,6 +251,12 @@
   .total-label { font-size: 10.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); line-height: 1.3; }
   .total-label small { display: block; margin-top: 2px; font-size: 10px; font-weight: 600; letter-spacing: 0; text-transform: none; }
   .grand { font-size: 28px; font-weight: 850; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .bonus-row {
+    margin: 0 0 8px; padding: 5px 9px; border-radius: 9px;
+    background: var(--accent-soft); color: var(--accent);
+    font-size: 11.5px; font-weight: 750; line-height: 1.35;
+  }
+  .bonus-row[hidden] { display: none; }
   .total-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 8px; }
   .total-grid div { min-width: 0; }
   .total-grid i {
@@ -294,6 +319,20 @@
     </div>
   </header>
 
+  <section class="card">
+    <div class="company-head">
+      <span class="company-label">Компания</span>
+      <div class="company-chips" id="companyChips"></div>
+    </div>
+    <div class="company-extra" id="companyExtra" hidden>
+      <div class="company-field">Доплата за свой вел<small>если за неделю наберётся <span id="weekHoursLabel">70</span> ч</small></div>
+      <div class="order-input">
+        <input id="weekAmount" type="number" min="0" step="100" inputmode="numeric" placeholder="0" aria-label="Доплата за свой вел, рублей">
+        <span>₽</span>
+      </div>
+    </div>
+  </section>
+
   <section class="card order">
     <div class="order-label">Цена заказа<small>сколько платят за один заказ</small></div>
     <div class="order-input">
@@ -337,6 +376,7 @@
       <div class="total-label">Итого за неделю<small id="tSub">0 из 7 дней</small></div>
       <b class="grand" id="grand">0 ₽</b>
     </div>
+    <div class="bonus-row" id="bonusRow" hidden></div>
     <div class="total-grid">
       <div><i>Часы</i><b id="tHours">0 ч</b></div>
       <div><i>Заказы</i><b id="tOrders">0 шт</b></div>
@@ -353,14 +393,7 @@
 <dialog id="rules" aria-labelledby="rulesTitle">
   <div class="sheet">
     <h2 id="rulesTitle">Как считается</h2>
-    <ul>
-      <li>Базовая ставка — <b>120 ₽/ч</b>.</li>
-      <li>Смена от 10 часов — надбавка <b>+60 ₽/ч</b>, итого 180 ₽/ч.</li>
-      <li>Понедельник и воскресенье — <b>+15 ₽/ч</b>.</li>
-      <li>Заказы — количество × цена заказа.</li>
-      <li>«Погода» и «Счастливые» — доплаты, прибавляются к дню.</li>
-      <li>Неделя считается <b>с понедельника по воскресенье</b>.</li>
-    </ul>
+    <ul id="rulesList"></ul>
     <form method="dialog"><button class="btn primary" type="submit">Понятно</button></form>
   </div>
 </dialog>
@@ -467,9 +500,60 @@ const DAYS = [
   { key: 'sun', name: 'ВС', bonus: true  }
 ];
 
-const BASE = 120, LONG_BONUS = 60, DAY_BONUS = 15;
 const STORAGE_KEY = 'calc-smen-v1';
+const COMPANIES_KEY = 'calc-smen-companies-v1';
 const THEME_KEY = 'calc-smen-theme';
+
+const DEFAULT_COMPANIES = [
+  { id: 'main', name: 'Основная', base: 120, longEnabled: true, longFrom: 10, longAmount: 60, dayEnabled: true, dayAmount: 15, weekEnabled: false, weekHours: 70, weekAmount: 0, weekLabel: 'За свой вел' },
+  { id: 'bike', name: 'С велом', base: 120, longEnabled: false, longFrom: 10, longAmount: 60, dayEnabled: true, dayAmount: 15, weekEnabled: true, weekHours: 70, weekAmount: 0, weekLabel: 'За свой вел' }
+];
+
+function numberOr(value, fallback) {
+  const n = parseFloat(String(value).replace(',', '.'));
+  return isFinite(n) && n >= 0 ? n : fallback;
+}
+
+function normalizeRules(src) {
+  const s = src || {};
+  return {
+    id: String(s.id || 'c' + Date.now()),
+    name: String(s.name || 'Компания'),
+    base: numberOr(s.base, 120),
+    longEnabled: s.longEnabled !== false,
+    longFrom: numberOr(s.longFrom, 10),
+    longAmount: numberOr(s.longAmount, 60),
+    dayEnabled: s.dayEnabled !== false,
+    dayAmount: numberOr(s.dayAmount, 15),
+    weekEnabled: !!s.weekEnabled,
+    weekHours: numberOr(s.weekHours, 70),
+    weekAmount: numberOr(s.weekAmount, 0),
+    weekLabel: String(s.weekLabel || 'За свой вел')
+  };
+}
+
+function loadCompanies() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(COMPANIES_KEY) || 'null');
+    if (raw && Array.isArray(raw.companies) && raw.companies.length) {
+      const companies = raw.companies.map(normalizeRules);
+      const current = companies.some(c => c.id === raw.current) ? raw.current : companies[0].id;
+      return { current: current, companies: companies };
+    }
+  } catch (e) { /* повреждённые настройки */ }
+  return { current: DEFAULT_COMPANIES[0].id, companies: DEFAULT_COMPANIES.map(normalizeRules) };
+}
+
+const companyState = loadCompanies();
+
+function activeRules() {
+  return companyState.companies.find(c => c.id === companyState.current) || companyState.companies[0];
+}
+
+function saveCompanies() {
+  try { localStorage.setItem(COMPANIES_KEY, JSON.stringify(companyState)); } catch (e) { /* хранилище недоступно */ }
+}
+
 const tg = window.TGBridge || null;
 const todayKey = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date().getDay()];
 
@@ -489,7 +573,7 @@ const num = id => {
 el('days').innerHTML = DAYS.map(d => `
   <section class="card day${d.key === todayKey ? ' today' : ''}" data-key="${d.key}">
     <div class="day-head">
-      <div class="day-title">${d.name}${d.bonus ? '<span class="tag">+15 ₽/ч</span>' : ''}${d.key === todayKey ? '<span class="tag today">сегодня</span>' : ''}</div>
+      <div class="day-title">${d.name}<span class="tag" id="tagbonus_${d.key}"${d.bonus ? '' : ' hidden'}>+15 ₽/ч</span>${d.key === todayKey ? '<span class="tag today">сегодня</span>' : ''}</div>
       <div class="day-sum" id="sum_${d.key}">0 ₽</div>
     </div>
     <div class="fields">
@@ -518,6 +602,7 @@ el('days').innerHTML = DAYS.map(d => `
   </section>`).join('');
 
 function computeAll() {
+  const rules = activeRules();
   const perOrder = num('orderPrice');
 
   const rows = DAYS.map(d => {
@@ -526,9 +611,9 @@ function computeAll() {
     const w = num('w_' + d.key);
     const x = num('x_' + d.key);
 
-    let rate = BASE;
-    if (h >= 10) rate += LONG_BONUS;
-    if (d.bonus) rate += DAY_BONUS;
+    let rate = rules.base;
+    if (rules.longEnabled && h >= rules.longFrom) rate += rules.longAmount;
+    if (rules.dayEnabled && d.bonus) rate += rules.dayAmount;
 
     const hourPay = h * rate;
     const orderPay = o * perOrder;
@@ -541,22 +626,29 @@ function computeAll() {
   });
 
   const sum = f => rows.reduce((acc, r) => acc + f(r), 0);
+  const hours = sum(r => r.h);
+  const weekBonus = rules.weekEnabled && rules.weekAmount > 0 && hours >= rules.weekHours
+    ? rules.weekAmount
+    : 0;
 
   return {
     rows: rows,
+    rules: rules,
     perOrder: perOrder,
-    hours: sum(r => r.h),
+    hours: hours,
     orders: sum(r => r.o),
     hourPay: sum(r => r.hourPay),
     orderPay: sum(r => r.orderPay),
     weather: sum(r => r.w),
     happy: sum(r => r.x),
-    total: sum(r => r.total)
+    weekBonus: weekBonus,
+    total: sum(r => r.total) + weekBonus
   };
 }
 
 function calc() {
   const r = computeAll();
+  const rules = r.rules;
 
   r.rows.forEach((row, i) => {
     const day = DAYS[i];
@@ -565,9 +657,21 @@ function calc() {
     if (row.w > 0) math += ' · погода ' + fmt(row.w);
     if (row.x > 0) math += ' · счастл. ' + fmt(row.x);
 
+    const b60 = el('b60_' + row.key);
+    b60.textContent = '+' + qty(rules.longAmount) + ' от ' + qty(rules.longFrom) + ' ч';
+    b60.hidden = !rules.longEnabled || row.h < rules.longFrom;
+
+    const bday = el('bday_' + row.key);
+    bday.textContent = '+' + qty(rules.dayAmount) + ' ' + day.name;
+    bday.hidden = !rules.dayEnabled || !day.bonus;
+
+    const tag = el('tagbonus_' + row.key);
+    if (tag) {
+      tag.textContent = '+' + qty(rules.dayAmount) + ' ₽/ч';
+      tag.hidden = !rules.dayEnabled || !day.bonus;
+    }
+
     el('rate_' + row.key).textContent = row.rate + ' ₽/ч';
-    el('b60_' + row.key).hidden = row.h < 10;
-    el('bday_' + row.key).hidden = !day.bonus;
     el('math_' + row.key).textContent = math;
     el('sum_' + row.key).textContent = fmt(row.total);
   });
@@ -580,6 +684,21 @@ function calc() {
 
   const filled = r.rows.filter(x => x.h || x.o || x.w || x.x).length;
 
+  const bonusRow = el('bonusRow');
+  if (rules.weekEnabled) {
+    bonusRow.hidden = false;
+    if (rules.weekAmount > 0 && r.hours >= rules.weekHours) {
+      bonusRow.textContent = rules.weekLabel + ': +' + fmt(rules.weekAmount) + ' — уже в итоге';
+    } else if (rules.weekAmount > 0) {
+      bonusRow.textContent = rules.weekLabel + ': ' + qty(r.hours) + ' из ' + qty(rules.weekHours) + ' ч';
+    } else {
+      bonusRow.textContent = 'Укажите сумму доплаты за свой вел';
+    }
+  } else {
+    bonusRow.hidden = true;
+    bonusRow.textContent = '';
+  }
+
   el('grand').textContent = fmt(r.total);
   el('tHours').textContent = qty(r.hours) + ' ч';
   el('tOrders').textContent = qty(r.orders) + ' шт';
@@ -588,6 +707,22 @@ function calc() {
   el('tWeather').textContent = fmt(r.weather);
   el('tHappy').textContent = fmt(r.happy);
   el('tSub').textContent = weekLabel(mondayKey(new Date())) + ' · ' + filled + ' из 7 дней';
+}
+
+function escHtml(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function renderCompanies() {
+  const rules = activeRules();
+  el('companyChips').innerHTML = companyState.companies.map(c =>
+    '<button class="company-chip' + (c.id === companyState.current ? ' on' : '') + '" data-id="' + c.id + '" type="button">' + escHtml(c.name) + '</button>'
+  ).join('');
+  el('companyExtra').hidden = !rules.weekEnabled;
+  el('weekAmount').value = rules.weekEnabled && rules.weekAmount ? rules.weekAmount : '';
+  el('weekHoursLabel').textContent = qty(rules.weekHours);
 }
 
 function snapshotCurrent() {
@@ -669,12 +804,14 @@ function buildSnapshot() {
   return {
     orderPrice: el('orderPrice').value,
     days: snapshotCurrent().days,
+    company: r.rules.name,
     hours: r.hours,
     orders: r.orders,
     hourPay: r.hourPay,
     orderPay: r.orderPay,
     weather: r.weather,
     happy: r.happy,
+    weekBonus: r.weekBonus,
     total: r.total
   };
 }
@@ -717,9 +854,10 @@ function renderHistory() {
     }
     const hours = Math.round((w.hours || 0) * 100) / 100;
     const orders = Math.round((w.orders || 0) * 100) / 100;
+    const company = w.company ? ' · ' + escHtml(w.company) : '';
     return '<div class="hist-row" data-key="' + k + '" role="button" tabindex="0" aria-label="Подставить неделю ' + weekLabel(k) + ' в калькулятор">' +
       '<div class="wk"><b>' + weekLabel(k) + '</b><span>' +
-        hours.toLocaleString('ru-RU') + ' ч · ' + orders.toLocaleString('ru-RU') + ' зак.</span></div>' +
+        hours.toLocaleString('ru-RU') + ' ч · ' + orders.toLocaleString('ru-RU') + ' зак.' + company + '</span></div>' +
       '<div class="val"><b>' + fmt(w.total || 0) + '</b>' + delta + '</div>' +
       '<button class="del" data-key="' + k + '" type="button" aria-label="Удалить неделю">×</button>' +
     '</div>';
@@ -806,7 +944,7 @@ function hideToast() {
 
 function summaryText() {
   const r = computeAll();
-  const lines = ['Калькулятор смен · неделя ' + weekLabel(mondayKey(new Date()), true)];
+  const lines = ['Калькулятор смен · ' + r.rules.name + ' · неделя ' + weekLabel(mondayKey(new Date()), true)];
   r.rows.forEach((row, i) => {
     if (row.h || row.o || row.w || row.x) {
       lines.push(DAYS[i].name + ': ' + qty(row.h) + ' ч · ' + fmt(row.total));
@@ -814,6 +952,7 @@ function summaryText() {
   });
   lines.push('');
   lines.push('ИТОГО: ' + fmt(r.total));
+  if (r.weekBonus) lines.push(r.rules.weekLabel + ': +' + fmt(r.weekBonus));
   lines.push('Часы: ' + qty(r.hours) + ' ч · Заказы: ' + qty(r.orders) + ' шт');
   return lines.join('\n');
 }
@@ -883,6 +1022,25 @@ el('days').addEventListener('click', e => {
   validateAll();
   scheduleAutoSync();
   haptic('light');
+});
+
+el('companyChips').addEventListener('click', e => {
+  const btn = e.target.closest('.company-chip');
+  if (!btn) return;
+  companyState.current = btn.dataset.id;
+  saveCompanies();
+  renderCompanies();
+  calc();
+  validateAll();
+  haptic('light');
+  toast('Компания: ' + activeRules().name);
+});
+
+el('weekAmount').addEventListener('input', () => {
+  const rules = activeRules();
+  rules.weekAmount = Math.max(0, parseFloat(String(el('weekAmount').value).replace(',', '.')) || 0);
+  saveCompanies();
+  calc();
 });
 
 el('copyBtn').addEventListener('click', () => {
@@ -1029,11 +1187,25 @@ async function postReport(mode) {
   const initData = (window.TGBridge && window.TGBridge.initData) || '';
   if (!initData) return { ok: false, reason: 'no_init_data' };
 
+  const rules = activeRules();
   const body = JSON.stringify({
     initData: initData,
     weekStart: weekStartISO(),
     orderPrice: num('orderPrice'),
-    days: collectDays()
+    days: collectDays(),
+    rules: {
+      name: rules.name,
+      base: rules.base,
+      longEnabled: rules.longEnabled,
+      longFrom: rules.longFrom,
+      longAmount: rules.longAmount,
+      dayEnabled: rules.dayEnabled,
+      dayAmount: rules.dayAmount,
+      weekEnabled: rules.weekEnabled,
+      weekHours: rules.weekHours,
+      weekAmount: rules.weekAmount,
+      weekLabel: rules.weekLabel
+    }
   });
 
   try {
@@ -1155,10 +1327,27 @@ if (window.matchMedia) {
 }
 
 /* ---------- Правила ---------- */
+function renderRules() {
+  const r = activeRules();
+  const items = [];
+  items.push('Базовая ставка — <b>' + qty(r.base) + ' ₽/ч</b>.');
+  if (r.longEnabled) items.push('Смена от <b>' + qty(r.longFrom) + ' ч</b> — надбавка <b>+' + qty(r.longAmount) + ' ₽/ч</b>.');
+  else items.push('Надбавки за длинную смену нет.');
+  if (r.dayEnabled) items.push('Понедельник и воскресенье — <b>+' + qty(r.dayAmount) + ' ₽/ч</b>.');
+  items.push('Заказы — количество × цена заказа.');
+  items.push('«Погода» и «Счастливые» — доплаты, прибавляются к дню.');
+  if (r.weekEnabled) {
+    items.push(r.weekLabel + ': <b>+' + fmt(r.weekAmount) + '</b>, если за неделю набралось <b>' + qty(r.weekHours) + ' ч</b>.');
+  }
+  items.push('Неделя считается <b>с понедельника по воскресенье</b>.');
+  el('rulesList').innerHTML = items.map(t => '<li>' + t + '</li>').join('');
+}
+
 el('rulesBtn').addEventListener('click', () => {
+  renderRules();
   const d = el('rules');
   if (d && typeof d.showModal === 'function') d.showModal();
-  else toast('120 ₽/ч · от 10 ч +60 · ПН/ВС +15');
+  else toast('Правила компании: ' + activeRules().name);
 });
 
 const rulesDialog = el('rules');
@@ -1175,6 +1364,7 @@ if (tg) {
 
 applyTheme();
 restore();
+renderCompanies();
 validateAll();
 calc();
 paintSync();

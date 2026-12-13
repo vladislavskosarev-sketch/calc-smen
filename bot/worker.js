@@ -9,10 +9,20 @@
  *   KV        — привязка KV-пространства (Binding)
  */
 
-const BASE_HOURLY = 120;
-const LONG_SHIFT_HOURS = 10;
-const LONG_SHIFT_BONUS = 60;
-const WEEKEND_BONUS = 15;
+const DEFAULT_RULES = {
+  name: '',
+  base: 120,
+  longEnabled: true,
+  longFrom: 10,
+  longAmount: 60,
+  dayEnabled: true,
+  dayAmount: 15,
+  weekEnabled: false,
+  weekHours: 70,
+  weekAmount: 0,
+  weekLabel: 'За свой вел'
+};
+
 const TZ_OFFSET_MS = 7 * 60 * 60 * 1000; // Новосибирск, UTC+7
 
 const DAY_DEFS = [
@@ -133,10 +143,35 @@ function readDays(payload) {
   return map;
 }
 
+function numOr(value, fallback) {
+  const n = Number(value);
+  return isFinite(n) && n >= 0 ? n : fallback;
+}
+
+/** Правила компании из payload; старые клиенты без rules получают прежние 120/60/15. */
+function readRules(payload) {
+  const src = payload && payload.rules;
+  if (!src || typeof src !== 'object') return Object.assign({}, DEFAULT_RULES);
+  return {
+    name: String(src.name || '').slice(0, 40),
+    base: numOr(src.base, DEFAULT_RULES.base),
+    longEnabled: src.longEnabled !== false,
+    longFrom: numOr(src.longFrom, DEFAULT_RULES.longFrom),
+    longAmount: numOr(src.longAmount, DEFAULT_RULES.longAmount),
+    dayEnabled: src.dayEnabled !== false,
+    dayAmount: numOr(src.dayAmount, DEFAULT_RULES.dayAmount),
+    weekEnabled: !!src.weekEnabled,
+    weekHours: numOr(src.weekHours, DEFAULT_RULES.weekHours),
+    weekAmount: numOr(src.weekAmount, DEFAULT_RULES.weekAmount),
+    weekLabel: String(src.weekLabel || DEFAULT_RULES.weekLabel).slice(0, 40)
+  };
+}
+
 function calcWeek(payload) {
+  const rules = readRules(payload);
   const perOrder = Math.max(0, Number(payload && payload.orderPrice) || 0);
   const raw = readDays(payload);
-  const totals = { hours: 0, orders: 0, hourPay: 0, orderPay: 0, weather: 0, happy: 0, sum: 0 };
+  const totals = { hours: 0, orders: 0, hourPay: 0, orderPay: 0, weather: 0, happy: 0, weekBonus: 0, sum: 0 };
   const days = [];
 
   DAY_DEFS.forEach(def => {
@@ -146,9 +181,9 @@ function calcWeek(payload) {
     const w = Math.max(0, Number(src.w) || 0);
     const x = Math.max(0, Number(src.x) || 0);
 
-    let rate = BASE_HOURLY;
-    if (h >= LONG_SHIFT_HOURS) rate += LONG_SHIFT_BONUS;
-    if (def.bonus) rate += WEEKEND_BONUS;
+    let rate = rules.base;
+    if (rules.longEnabled && h >= rules.longFrom) rate += rules.longAmount;
+    if (rules.dayEnabled && def.bonus) rate += rules.dayAmount;
 
     const hourPay = h * rate;
     const orderPay = o * perOrder;
@@ -165,11 +200,18 @@ function calcWeek(payload) {
     totals.sum += sum;
   });
 
-  return { orderPrice: perOrder, days, totals };
+  if (rules.weekEnabled && rules.weekAmount > 0 && totals.hours >= rules.weekHours) {
+    totals.weekBonus = rules.weekAmount;
+    totals.sum += totals.weekBonus;
+  }
+
+  return { orderPrice: perOrder, days, totals, rules };
 }
 
 function buildMessage(weekStart, data) {
-  const lines = ['Итог за неделю ' + weekLabel(weekStart), ''];
+  const rules = data.rules || DEFAULT_RULES;
+  const title = 'Итог за неделю ' + weekLabel(weekStart) + (rules.name ? ' · ' + rules.name : '');
+  const lines = [title, ''];
   let hasDays = false;
 
   data.days.forEach(day => {
@@ -189,6 +231,7 @@ function buildMessage(weekStart, data) {
   lines.push('Часы ' + fmtNumber(t.hours) + ' · Заказы ' + fmtNumber(t.orders));
   lines.push('За смены ' + fmtMoney(t.hourPay) + ' · За заказы ' + fmtMoney(t.orderPay));
   lines.push('Погода ' + fmtMoney(t.weather) + ' · Счастливые ' + fmtMoney(t.happy));
+  if (t.weekBonus) lines.push(rules.weekLabel + ': +' + fmtMoney(t.weekBonus));
 
   return lines.join('\n');
 }
@@ -212,6 +255,7 @@ async function storeWeek(env, userId, weekStart, payload, data) {
     orderPrice: data.orderPrice,
     days: data.days.map(d => ({ key: d.key, h: d.h, o: d.o, w: d.w, x: d.x })),
     totals: data.totals,
+    rules: data.rules,
     savedAt: new Date().toISOString()
   };
   await env.KV.put(weekKey(userId, weekStart), JSON.stringify(record));
