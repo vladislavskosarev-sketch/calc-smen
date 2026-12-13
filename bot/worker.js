@@ -25,6 +25,9 @@ const DEFAULT_RULES = {
 
 const TZ_OFFSET_MS = 7 * 60 * 60 * 1000; // Новосибирск, UTC+7
 
+const APP_URL = 'https://musical-taiyaki-91f1e7.netlify.app/';
+const WEEKLY_CRON = '0 13 * * MON';
+
 const DAY_DEFS = [
   { key: 'mon', label: 'ПН', bonus: true },
   { key: 'tue', label: 'ВТ', bonus: false },
@@ -236,11 +239,13 @@ function buildMessage(weekStart, data) {
   return lines.join('\n');
 }
 
-async function sendMessage(env, chatId, text) {
+async function sendMessage(env, chatId, text, markup) {
+  const payload = { chat_id: chatId, text: text, disable_web_page_preview: true };
+  if (markup) payload.reply_markup = markup;
   const res = await fetch('https://api.telegram.org/bot' + env.BOT_TOKEN + '/sendMessage', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: chatId, text: text, disable_web_page_preview: true })
+    body: JSON.stringify(payload)
   });
   return res.ok;
 }
@@ -261,6 +266,19 @@ async function storeWeek(env, userId, weekStart, payload, data) {
   await env.KV.put(weekKey(userId, weekStart), JSON.stringify(record));
   await env.KV.put('idx:' + userId, '1');
   return record;
+}
+
+/** Часовой пояс пользователя — нужен для напоминаний в 23:00 по местному времени. */
+async function storeUser(env, userId, payload) {
+  const tz = String((payload && payload.tz) || '').slice(0, 60);
+  if (!tz) return;
+  const offset = Number(payload && payload.tzOffset);
+  const record = {
+    tz: tz,
+    tzOffset: isFinite(offset) ? offset : null,
+    updatedAt: new Date().toISOString()
+  };
+  await env.KV.put('u:' + userId, JSON.stringify(record));
 }
 
 /** Понедельник предыдущей (завершившейся) недели в UTC-строке. */
@@ -297,7 +315,7 @@ export default {
       }
     }
 
-    if (url.pathname !== '/api/save' && url.pathname !== '/api/report') {
+    if (url.pathname !== '/api/save' && url.pathname !== '/api/report' && url.pathname !== '/api/hello') {
       return json({ ok: false, error: 'not_found' }, 404);
     }
 
@@ -318,6 +336,11 @@ export default {
     if (!user) return json({ ok: false, error: 'bad_signature' }, 401);
     if (user.error) return json({ ok: false, error: user.error }, 401);
 
+    await storeUser(env, user.id, payload);
+    if (url.pathname === '/api/hello') {
+      return json({ ok: true });
+    }
+
     const weekStart = /^\d{4}-\d{2}-\d{2}$/.test(String(payload.weekStart || ''))
       ? payload.weekStart
       : previousWeekStart(Date.now());
@@ -337,23 +360,115 @@ export default {
   },
 
   async scheduled(event, env) {
-    const weekStart = previousWeekStart(Date.now());
-    const index = await env.KV.list({ prefix: 'idx:' });
-
-    for (const entry of index.keys) {
-      const userId = entry.name.slice(4);
-      const raw = await env.KV.get(weekKey(userId, weekStart));
-      if (!raw) continue;
-
-      let record = null;
-      try { record = JSON.parse(raw); } catch (e) { continue; }
-
-      const text = buildMessage(weekStart, record);
-      if (!text) continue;
-
-      try { await sendMessage(env, userId, text); } catch (e) { /* следующий пользователь */ }
+    const cron = event && event.cron;
+    if (cron === WEEKLY_CRON || cron === '0 13 * * 1') {
+      await sendWeekly(env);
+      return;
     }
+    await sendReminders(env);
   }
 };
 
-export { verifyInitData, calcWeek, buildMessage, weekLabel, previousWeekStart };
+async function sendWeekly(env) {
+  const weekStart = previousWeekStart(Date.now());
+  const index = await env.KV.list({ prefix: 'idx:' });
+
+  for (const entry of index.keys) {
+    const userId = entry.name.slice(4);
+    const raw = await env.KV.get(weekKey(userId, weekStart));
+    if (!raw) continue;
+
+    let record = null;
+    try { record = JSON.parse(raw); } catch (e) { continue; }
+
+    const text = buildMessage(weekStart, record);
+    if (!text) continue;
+
+    try { await sendMessage(env, userId, text); } catch (e) { /* следующий пользователь */ }
+  }
+}
+
+function localNow(tz, nowMs) {
+  try {
+    const fmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    });
+    const parts = {};
+    fmt.formatToParts(new Date(nowMs)).forEach(p => {
+      if (p.type !== 'literal') parts[p.type] = p.value;
+    });
+    let hour = Number(parts.hour);
+    if (hour === 24) hour = 0;
+    return {
+      date: parts.year + '-' + parts.month + '-' + parts.day,
+      hour: hour,
+      minute: Number(parts.minute)
+    };
+  } catch (e) { return null; }
+}
+
+function shiftDate(dateStr, days) {
+  const d = new Date(dateStr + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function weekdayKey(dateStr) {
+  return ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(dateStr + 'T00:00:00Z').getUTCDay()];
+}
+
+function mondayOfDate(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+function dateLabelRu(dateStr) {
+  try {
+    return new Intl.DateTimeFormat('ru-RU', {
+      timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long'
+    }).format(new Date(dateStr + 'T12:00:00Z'));
+  } catch (e) { return dateStr; }
+}
+
+async function isDayFilled(env, userId, dateStr) {
+  const raw = await env.KV.get(weekKey(userId, mondayOfDate(dateStr)));
+  if (!raw) return false;
+  try {
+    const record = JSON.parse(raw);
+    const key = weekdayKey(dateStr);
+    const day = (record.days || []).find(d => d.key === key);
+    return !!(day && Number(day.h) > 0);
+  } catch (e) { return false; }
+}
+
+/** Напоминание в 23:00 по местному времени: внести вчерашний день, если он ещё не заполнен. */
+async function sendReminders(env) {
+  const now = Date.now();
+  const index = await env.KV.list({ prefix: 'u:' });
+
+  for (const entry of index.keys) {
+    const userId = entry.name.slice(2);
+    let meta = null;
+    try { meta = JSON.parse((await env.KV.get(entry.name)) || 'null'); } catch (e) { continue; }
+    if (!meta || !meta.tz) continue;
+
+    const local = localNow(meta.tz, now);
+    if (!local || local.hour !== 23 || local.minute >= 15) continue;
+
+    const prev = shiftDate(local.date, -1);
+    if (await isDayFilled(env, userId, prev)) continue;
+
+    const dedupe = 'r:' + userId + ':' + local.date;
+    if (await env.KV.get(dedupe)) continue;
+    await env.KV.put(dedupe, '1', { expirationTtl: 259200 });
+
+    const text = 'Напоминание: внесите данные за ' + dateLabelRu(prev) + ' в калькулятор смен.';
+    const markup = { inline_keyboard: [[{ text: 'Открыть калькулятор', web_app: { url: APP_URL } }]] };
+    try { await sendMessage(env, userId, text, markup); } catch (e) { /* следующий пользователь */ }
+  }
+}
+
+export { verifyInitData, calcWeek, buildMessage, weekLabel, previousWeekStart, localNow, shiftDate, weekdayKey, mondayOfDate };

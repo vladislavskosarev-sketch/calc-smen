@@ -64,6 +64,24 @@
   }
   .icon-btn:active { transform: scale(.95); background: var(--field); }
 
+  .weekbar { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
+  .wk-arrow {
+    flex: none; width: 40px; height: 40px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--field); color: var(--accent);
+    font-family: inherit; font-size: 22px; font-weight: 800; line-height: 1;
+    cursor: pointer;
+  }
+  .wk-arrow:active { transform: scale(.94); background: var(--accent-soft); }
+  .wk-mid { flex: 1; min-width: 0; text-align: center; }
+  .wk-mid b { display: block; font-size: 12.5px; font-weight: 750; }
+  .wk-today {
+    display: block; margin: 2px auto 0; padding: 0; border: 0;
+    background: transparent; color: var(--accent);
+    font-family: inherit; font-size: 11px; font-weight: 700;
+    text-decoration: underline; cursor: pointer;
+  }
+  .wk-today[hidden] { display: none; }
+
   .card {
     background: var(--card);
     border-radius: 18px;
@@ -319,6 +337,15 @@
     </div>
   </header>
 
+  <section class="card weekbar">
+    <button class="wk-arrow" id="prevWeek" type="button" aria-label="Предыдущая неделя">‹</button>
+    <div class="wk-mid">
+      <b id="weekStatus">текущая неделя</b>
+      <button class="wk-today" id="weekToday" type="button" hidden>вернуться к текущей</button>
+    </div>
+    <button class="wk-arrow" id="nextWeek" type="button" aria-label="Следующая неделя">›</button>
+  </section>
+
   <section class="card">
     <div class="company-head">
       <span class="company-label">Компания</span>
@@ -561,6 +588,8 @@ function saveCompanies() {
 
 const tg = window.TGBridge || null;
 const todayKey = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date().getDay()];
+const DRAFT_PREFIX = 'calc-smen-week-v1:';
+let selectedWeek = mondayKey(new Date());
 
 const el = id => document.getElementById(id);
 const fmt = n => {
@@ -711,7 +740,7 @@ function calc() {
   el('tOrderPay').textContent = fmt(r.orderPay);
   el('tWeather').textContent = fmt(r.weather);
   el('tHappy').textContent = fmt(r.happy);
-  el('tSub').textContent = weekLabel(mondayKey(new Date())) + ' · ' + filled + ' из 7 дней';
+  el('tSub').textContent = weekLabel(selectedWeek) + ' · ' + filled + ' из 7 дней';
 }
 
 function escHtml(value) {
@@ -755,18 +784,50 @@ function applySnapshot(data) {
   });
 }
 
-function save() {
+function draftKey(week) {
+  return DRAFT_PREFIX + week;
+}
+
+function saveDraft(week) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshotCurrent()));
+    localStorage.setItem(draftKey(week || selectedWeek), JSON.stringify(snapshotCurrent()));
   } catch (e) { /* хранилище недоступно */ }
 }
 
-function restore() {
+function loadDraft(week) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return;
-    applySnapshot(JSON.parse(raw));
-  } catch (e) { /* повреждённые данные */ }
+    const raw = localStorage.getItem(draftKey(week));
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+function clearForm() {
+  document.querySelectorAll('input.cell').forEach(i => { i.value = ''; });
+}
+
+function weekData(week) {
+  const draft = loadDraft(week);
+  if (draft) return draft;
+  const hist = loadHistory();
+  const saved = hist[week];
+  return saved ? { orderPrice: saved.orderPrice, days: saved.days } : null;
+}
+
+function applyWeek(week) {
+  const data = weekData(week);
+  if (data) applySnapshot(data);
+  else clearForm();
+}
+
+function migrateStorage() {
+  try {
+    const current = mondayKey(new Date());
+    const legacy = localStorage.getItem(STORAGE_KEY);
+    if (legacy && !localStorage.getItem(draftKey(current))) {
+      localStorage.setItem(draftKey(current), legacy);
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  } catch (e) { /* старые данные не важны */ }
 }
 
 const HISTORY_KEY = 'calc-smen-history-v1';
@@ -900,24 +961,57 @@ function renderHistory() {
 
 function openWeek(key) {
   const hist = loadHistory();
-  const w = hist[key];
-  if (!w) return;
-  if (computeAll().total > 0 && !window.confirm('Подставить смены за ' + weekLabel(key) + ' вместо текущих?')) return;
-  const backup = snapshotCurrent();
-  applySnapshot(w);
-  calc();
-  save();
-  validateAll();
-  haptic('light');
-  toast('Неделя ' + weekLabel(key), 'Вернуть', () => {
-    applySnapshot(backup);
-    calc();
-    save();
-    validateAll();
-    toast('Прежние данные возвращены');
-  }, 4500);
+  if (!hist[key]) return;
+  if (key === selectedWeek) {
+    toast('Эта неделя уже открыта');
+    return;
+  }
+  goWeek(key);
+  toast('Неделя ' + weekLabel(key));
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
+
+function renderWeekBar() {
+  const current = mondayKey(new Date());
+  const diff = Math.round((new Date(selectedWeek + 'T00:00:00') - new Date(current + 'T00:00:00')) / (7 * 86400000));
+  el('weekStatus').textContent = diff === 0 ? 'текущая неделя'
+    : diff === -1 ? 'прошлая неделя'
+    : diff === 1 ? 'следующая неделя'
+    : diff < 0 ? (-diff) + ' нед. назад'
+    : 'через ' + diff + ' нед.';
+  el('weekToday').hidden = diff === 0;
+  el('weekLine').textContent = 'ПН–ВС · ' + weekLabel(selectedWeek, true);
+  DAYS.forEach(d => {
+    const card = document.querySelector('.day[data-key="' + d.key + '"]');
+    if (!card) return;
+    const isToday = diff === 0 && d.key === todayKey;
+    card.classList.toggle('today', isToday);
+    const tag = card.querySelector('.tag.today');
+    if (tag) tag.hidden = !isToday;
+  });
+}
+
+function goWeek(week) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(week) || week === selectedWeek) return;
+  saveDraft(selectedWeek);
+  selectedWeek = week;
+  applyWeek(week);
+  calc();
+  validateAll();
+  saveDraft();
+  renderWeekBar();
+  haptic('light');
+}
+
+function shiftWeek(delta) {
+  const d = new Date(selectedWeek + 'T00:00:00');
+  d.setDate(d.getDate() + delta * 7);
+  goWeek(mondayKey(d));
+}
+
+el('prevWeek').addEventListener('click', () => shiftWeek(-1));
+el('nextWeek').addEventListener('click', () => shiftWeek(1));
+el('weekToday').addEventListener('click', () => goWeek(mondayKey(new Date())));
 
 let toastTimer = null;
 function toast(text, actionLabel, actionFn, ms) {
@@ -949,7 +1043,7 @@ function hideToast() {
 
 function summaryText() {
   const r = computeAll();
-  const lines = ['Калькулятор смен · ' + r.rules.name + ' · неделя ' + weekLabel(mondayKey(new Date()), true)];
+  const lines = ['Калькулятор смен · ' + r.rules.name + ' · неделя ' + weekLabel(selectedWeek, true)];
   r.rows.forEach((row, i) => {
     if (row.h || row.o || row.w || row.x) {
       lines.push(DAYS[i].name + ': ' + qty(row.h) + ' ч · ' + fmt(row.total));
@@ -1006,7 +1100,7 @@ function validateAll() {
 document.addEventListener('input', e => {
   if (!e.target.matches('input')) return;
   calc();
-  save();
+  saveDraft();
   validateAll();
   scheduleAutoSync();
 });
@@ -1023,7 +1117,7 @@ el('days').addEventListener('click', e => {
     input.value = btn.dataset.hours;
   }
   calc();
-  save();
+  saveDraft();
   validateAll();
   scheduleAutoSync();
   haptic('light');
@@ -1079,13 +1173,13 @@ el('resetBtn').addEventListener('click', () => {
   const backup = snapshotCurrent();
   document.querySelectorAll('input.cell').forEach(i => { i.value = ''; });
   calc();
-  save();
+  saveDraft();
   validateAll();
   haptic('success');
   toast('Очищено', 'Отменить', () => {
     applySnapshot(backup);
     calc();
-    save();
+    saveDraft();
     validateAll();
     toast('Возвращено');
   }, 4500);
@@ -1094,11 +1188,12 @@ el('resetBtn').addEventListener('click', () => {
 el('saveBtn').addEventListener('click', () => {
   const snap = buildSnapshot();
   if (!snap.total) { toast('Сначала заполните смены'); return; }
-  const key = mondayKey(new Date());
+  const key = selectedWeek;
   const hist = loadHistory();
   const existed = !!hist[key];
   hist[key] = snap;
   saveHistory(hist);
+  saveDraft(key);
   renderHistory();
   haptic('success');
   toast(existed ? 'Неделя обновлена' : 'Неделя сохранена');
@@ -1140,12 +1235,8 @@ if (!SAME_ORIGIN) {
 let autoSyncTimer = null;
 let sending = false;
 
-function weekStartISO() {
-  const now = new Date();
-  const dow = (now.getDay() + 6) % 7;
-  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dow);
-  const pad = n => String(n).padStart(2, '0');
-  return monday.getFullYear() + '-' + pad(monday.getMonth() + 1) + '-' + pad(monday.getDate());
+function tzName() {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; }
 }
 
 function collectDays() {
@@ -1195,7 +1286,9 @@ async function postReport(mode) {
   const rules = activeRules();
   const body = JSON.stringify({
     initData: initData,
-    weekStart: weekStartISO(),
+    weekStart: selectedWeek,
+    tz: tzName(),
+    tzOffset: new Date().getTimezoneOffset(),
     orderPrice: num('orderPrice'),
     days: collectDays(),
     rules: {
@@ -1239,6 +1332,20 @@ function describeError(reason, detail) {
 function scheduleAutoSync() {
   clearTimeout(autoSyncTimer);
   autoSyncTimer = setTimeout(() => { postReport('save'); }, 4000);
+}
+
+let registered = false;
+function registerUser() {
+  if (registered) return;
+  const initData = (window.TGBridge && window.TGBridge.initData) || '';
+  if (!initData) return;
+  registered = true;
+  const body = JSON.stringify({
+    initData: initData,
+    tz: tzName(),
+    tzOffset: new Date().getTimezoneOffset()
+  });
+  fetch(apiBase() + '/api/hello?d=' + toBase64Url(body), { method: 'GET', cache: 'no-store' }).catch(() => {});
 }
 
 el('sendBtn').addEventListener('click', async () => {
@@ -1368,13 +1475,15 @@ if (tg) {
 }
 
 applyTheme();
-restore();
+migrateStorage();
+applyWeek(selectedWeek);
 renderCompanies();
+renderWeekBar();
 validateAll();
 calc();
 paintSync();
 renderHistory();
-el('weekLine').textContent = 'ПН–ВС · ' + weekLabel(mondayKey(new Date()), true);
+registerUser();
 </script>
 </body>
 </html>
