@@ -651,6 +651,17 @@ const num = id => {
   const v = parseFloat(String(input.value).replace(',', '.'));
   return isNaN(v) || v < 0 ? 0 : v;
 };
+function bonusValue() {
+  const first = document.querySelector('.bonus-input');
+  if (!first) return 0;
+  const v = parseFloat(String(first.value).replace(',', '.'));
+  return isNaN(v) || v < 0 ? 0 : v;
+}
+function setBonusValue(value) {
+  document.querySelectorAll('.bonus-input').forEach(i => {
+    i.value = value == null ? '' : value;
+  });
+}
 
 el('days').innerHTML = DAYS.map(d => `
   <section class="card day${d.key === todayKey ? ' today' : ''}" data-key="${d.key}">
@@ -669,8 +680,8 @@ el('days').innerHTML = DAYS.map(d => `
         <input class="cell" id="w_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Погода, ${d.name}"></label>
       <label class="field"><span>Счастл., ₽</span>
         <input class="cell" id="x_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Счастливые, ${d.name}"></label>
-      ${d.key === 'sun' ? `<label class="field"><span>Бонус недели</span>
-        <input class="cell" id="manualBonus" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Бонус недели, рублей"></label>` : ''}
+      <label class="field"><span>Бонус недели</span>
+        <input class="cell bonus-input" id="manualBonus_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Бонус недели, ${d.name}"></label>
     </div>
     <div class="chips">
       <button class="q" type="button" data-hours="8">8 ч</button>
@@ -730,7 +741,7 @@ function computeAll() {
   const weekBonus = rules.weekEnabled && rules.weekAmount > 0 && hours >= rules.weekHours
     ? rules.weekAmount
     : 0;
-  const bonus = num('manualBonus');
+  const bonus = bonusValue();
 
   return {
     rows: rows,
@@ -840,7 +851,7 @@ function renderCompanies() {
 }
 
 function snapshotCurrent() {
-  const data = { orderPrice: el('orderPrice').value, orderPrice30: el('orderPrice30').value, bonus: el('manualBonus').value, days: {} };
+  const data = { orderPrice: el('orderPrice').value, orderPrice30: el('orderPrice30').value, bonus: bonusValue(), days: {} };
   DAYS.forEach(d => {
     data.days[d.key] = {
       h: el('h_' + d.key).value,
@@ -857,7 +868,7 @@ function applySnapshot(data) {
   if (!data) return;
   if (data.orderPrice != null) el('orderPrice').value = data.orderPrice;
   if (data.orderPrice30 != null) el('orderPrice30').value = data.orderPrice30;
-  el('manualBonus').value = data.bonus == null ? '' : data.bonus;
+  setBonusValue(data.bonus);
   DAYS.forEach(d => {
     const day = (data.days && data.days[d.key]) || {};
     el('h_' + d.key).value = day.h == null ? '' : day.h;
@@ -887,7 +898,7 @@ function loadDraft(week) {
 
 function clearForm() {
   document.querySelectorAll('input.cell').forEach(i => { i.value = ''; });
-  el('manualBonus').value = '';
+  setBonusValue('');
 }
 
 function weekData(week) {
@@ -1187,6 +1198,12 @@ function validateAll() {
 
 document.addEventListener('input', e => {
   if (!e.target.matches('input')) return;
+  if (e.target.matches('.bonus-input')) {
+    const value = e.target.value;
+    document.querySelectorAll('.bonus-input').forEach(i => {
+      if (i !== e.target) i.value = value;
+    });
+  }
   calc();
   saveDraft();
   validateAll();
@@ -1260,7 +1277,7 @@ function fallbackCopy(text, done) {
 el('resetBtn').addEventListener('click', () => {
   const backup = snapshotCurrent();
   document.querySelectorAll('input.cell').forEach(i => { i.value = ''; });
-  el('manualBonus').value = '';
+  setBonusValue('');
   calc();
   saveDraft();
   validateAll();
@@ -1381,7 +1398,7 @@ async function postReport(mode) {
     tzOffset: new Date().getTimezoneOffset(),
     orderPrice: num('orderPrice'),
     orderPrice30: num('orderPrice30'),
-    bonus: num('manualBonus'),
+    bonus: bonusValue(),
     days: collectDays(),
     rules: {
       name: rules.name,
