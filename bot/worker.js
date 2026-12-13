@@ -415,36 +415,20 @@ function shiftDate(dateStr, days) {
   return d.toISOString().slice(0, 10);
 }
 
-function weekdayKey(dateStr) {
-  return ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(dateStr + 'T00:00:00Z').getUTCDay()];
-}
-
-function mondayOfDate(dateStr) {
-  const d = new Date(dateStr + 'T00:00:00Z');
-  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-  return d.toISOString().slice(0, 10);
-}
-
 function dateLabelRu(dateStr) {
   try {
-    return new Intl.DateTimeFormat('ru-RU', {
-      timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long'
-    }).format(new Date(dateStr + 'T12:00:00Z'));
+    const d = new Date(dateStr + 'T12:00:00Z');
+    const dayMonth = new Intl.DateTimeFormat('ru-RU', {
+      timeZone: 'UTC', day: 'numeric', month: 'long'
+    }).format(d);
+    const weekday = new Intl.DateTimeFormat('ru-RU', {
+      timeZone: 'UTC', weekday: 'long'
+    }).format(d);
+    return dayMonth + ' (' + weekday + ')';
   } catch (e) { return dateStr; }
 }
 
-async function isDayFilled(env, userId, dateStr) {
-  const raw = await env.KV.get(weekKey(userId, mondayOfDate(dateStr)));
-  if (!raw) return false;
-  try {
-    const record = JSON.parse(raw);
-    const key = weekdayKey(dateStr);
-    const day = (record.days || []).find(d => d.key === key);
-    return !!(day && Number(day.h) > 0);
-  } catch (e) { return false; }
-}
-
-/** Напоминание в 23:00 по местному времени: внести вчерашний день, если он ещё не заполнен. */
+/** Напоминание в 23:00 по местному времени: проверить и дополнить вчерашний день. */
 async function sendReminders(env) {
   const now = Date.now();
   const index = await env.KV.list({ prefix: 'u:' });
@@ -459,16 +443,15 @@ async function sendReminders(env) {
     if (!local || local.hour !== 23 || local.minute >= 15) continue;
 
     const prev = shiftDate(local.date, -1);
-    if (await isDayFilled(env, userId, prev)) continue;
-
     const dedupe = 'r:' + userId + ':' + local.date;
     if (await env.KV.get(dedupe)) continue;
     await env.KV.put(dedupe, '1', { expirationTtl: 259200 });
 
-    const text = 'Напоминание: внесите данные за ' + dateLabelRu(prev) + ' в калькулятор смен.';
+    const text = 'Напоминание: внесите или проверьте данные за ' + dateLabelRu(prev) +
+      ' — часы, заказы, погоду и счастливые.';
     const markup = { inline_keyboard: [[{ text: 'Открыть калькулятор', web_app: { url: APP_URL } }]] };
     try { await sendMessage(env, userId, text, markup); } catch (e) { /* следующий пользователь */ }
   }
 }
 
-export { verifyInitData, calcWeek, buildMessage, weekLabel, previousWeekStart, localNow, shiftDate, weekdayKey, mondayOfDate };
+export { verifyInitData, calcWeek, buildMessage, weekLabel, previousWeekStart, localNow, shiftDate, sendReminders };
