@@ -505,9 +505,11 @@ const COMPANIES_KEY = 'calc-smen-companies-v1';
 const THEME_KEY = 'calc-smen-theme';
 
 const DEFAULT_COMPANIES = [
-  { id: 'main', name: 'Основная', base: 120, longEnabled: true, longFrom: 10, longAmount: 60, dayEnabled: true, dayAmount: 15, weekEnabled: false, weekHours: 70, weekAmount: 0, weekLabel: 'За свой вел' },
-  { id: 'bike', name: 'С велом', base: 120, longEnabled: false, longFrom: 10, longAmount: 60, dayEnabled: true, dayAmount: 15, weekEnabled: true, weekHours: 70, weekAmount: 0, weekLabel: 'За свой вел' }
+  { id: 'main', name: 'СБЛ', base: 120, longEnabled: true, longFrom: 10, longAmount: 60, dayEnabled: true, dayAmount: 15, weekEnabled: false, weekHours: 70, weekAmount: 0, weekLabel: 'За свой вел' },
+  { id: 'bike', name: 'Бизнес Онлайн', base: 120, longEnabled: false, longFrom: 10, longAmount: 60, dayEnabled: true, dayAmount: 15, weekEnabled: true, weekHours: 70, weekAmount: 0, weekLabel: 'За свой вел' }
 ];
+
+const COMPANY_NAMES = { main: 'СБЛ', bike: 'Бизнес Онлайн' };
 
 function numberOr(value, fallback) {
   const n = parseFloat(String(value).replace(',', '.'));
@@ -537,6 +539,9 @@ function loadCompanies() {
     const raw = JSON.parse(localStorage.getItem(COMPANIES_KEY) || 'null');
     if (raw && Array.isArray(raw.companies) && raw.companies.length) {
       const companies = raw.companies.map(normalizeRules);
+      companies.forEach(c => {
+        if (COMPANY_NAMES[c.id]) c.name = COMPANY_NAMES[c.id];
+      });
       const current = companies.some(c => c.id === raw.current) ? raw.current : companies[0].id;
       return { current: current, companies: companies };
     }
