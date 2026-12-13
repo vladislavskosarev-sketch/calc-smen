@@ -117,6 +117,10 @@
     text-transform: uppercase; letter-spacing: .04em; margin: 0 0 4px 3px;
   }
   .order-prices .order-input input { width: 100%; }
+  .bonus-card { padding: 12px 14px; }
+  .bonus-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .bonus-label { font-size: 14px; font-weight: 750; }
+  .bonus-label small { display: block; font-size: 11px; color: var(--muted); font-weight: 500; margin-top: 2px; }
   .order-label { font-size: 14px; font-weight: 750; }
   .order-label small { display: block; font-weight: 500; font-size: 11px; color: var(--muted); margin-top: 2px; }
   .order-input {
@@ -365,13 +369,6 @@
         <span>₽</span>
       </div>
     </div>
-    <div class="company-extra" id="manualBonusRow">
-      <div class="company-field">Бонус недели<small>впишите сумму за эту неделю</small></div>
-      <div class="order-input">
-        <input id="manualBonus" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Бонус недели, рублей">
-        <span>₽</span>
-      </div>
-    </div>
   </section>
 
   <section class="card order" id="orderCard">
@@ -393,6 +390,16 @@
   </section>
 
   <div id="days"></div>
+
+  <section class="card bonus-card">
+    <div class="bonus-head">
+      <div class="bonus-label">Бонус недели<small>сумма за эту неделю</small></div>
+      <div class="order-input">
+        <input id="manualBonus" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Бонус недели, рублей">
+        <span>₽</span>
+      </div>
+    </div>
+  </section>
 
   <button class="btn primary" id="saveBtn" type="button">Сохранить неделю</button>
 
