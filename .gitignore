@@ -1,4 +1,5 @@
 ﻿_verify/
 .office-verify/
+.wrangler/
 Thumbs.db
 desktop.ini
