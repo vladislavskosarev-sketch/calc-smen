@@ -109,7 +109,14 @@
   .company-field { font-size: 12px; font-weight: 650; color: var(--muted); min-width: 0; }
   .company-field small { display: block; font-weight: 500; font-size: 10.5px; margin-top: 2px; }
 
-  .order { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .order { display: block; }
+  .order-prices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .price-field { display: block; min-width: 0; }
+  .price-field > span {
+    display: block; font-size: 10.5px; font-weight: 700; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .04em; margin: 0 0 4px 3px;
+  }
+  .order-prices .order-input input { width: 100%; }
   .order-label { font-size: 14px; font-weight: 750; }
   .order-label small { display: block; font-weight: 500; font-size: 11px; color: var(--muted); margin-top: 2px; }
   .order-input {
@@ -358,7 +365,7 @@
         <span>₽</span>
       </div>
     </div>
-    <div class="company-extra" id="manualBonusRow" hidden>
+    <div class="company-extra" id="manualBonusRow">
       <div class="company-field">Бонус недели<small>впишите сумму за эту неделю</small></div>
       <div class="order-input">
         <input id="manualBonus" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Бонус недели, рублей">
@@ -368,10 +375,20 @@
   </section>
 
   <section class="card order" id="orderCard">
-    <div class="order-label">Цена заказа<small>сколько платят за один заказ</small></div>
-    <div class="order-input">
-      <input id="orderPrice" type="number" min="0" step="1" inputmode="numeric" value="45" aria-label="Цена заказа, рублей">
-      <span>₽</span>
+    <div class="order-label">Цены заказов<small>стоимость одного заказа</small></div>
+    <div class="order-prices">
+      <label class="price-field"><span>15 мин</span>
+        <div class="order-input">
+          <input id="orderPrice" type="number" min="0" step="1" inputmode="numeric" value="45" aria-label="Цена заказа 15 минут">
+          <span>₽</span>
+        </div>
+      </label>
+      <label class="price-field"><span>30 мин</span>
+        <div class="order-input">
+          <input id="orderPrice30" type="number" min="0" step="1" inputmode="numeric" value="55" aria-label="Цена заказа 30 минут">
+          <span>₽</span>
+        </div>
+      </label>
     </div>
   </section>
 
@@ -540,11 +557,10 @@ const THEME_KEY = 'calc-smen-theme';
 
 const DEFAULT_COMPANIES = [
   { id: 'main', name: 'СБЛ', base: 120, longEnabled: true, longFrom: 10, longAmount: 60, dayEnabled: true, dayAmount: 15, weekEnabled: false, weekHours: 70, weekAmount: 0, weekLabel: 'За свой вел', manualBonus: false, orderTypes: [] },
-  { id: 'bike', name: 'Бизнес Онлайн', base: 120, longEnabled: false, longFrom: 10, longAmount: 60, dayEnabled: true, dayAmount: 15, weekEnabled: true, weekHours: 70, weekAmount: 0, weekLabel: 'За свой вел', manualBonus: false, orderTypes: [] },
-  { id: 'cfz', name: 'ЦФЗ', base: 120, longEnabled: true, longFrom: 10, longAmount: 60, dayEnabled: true, dayAmount: 15, weekEnabled: false, weekHours: 70, weekAmount: 0, weekLabel: 'За свой вел', manualBonus: true, orderTypes: [{ key: 'o', label: '15 мин', price: 45 }, { key: 'o30', label: '30 мин', price: 55 }] }
+  { id: 'bike', name: 'Бизнес Онлайн', base: 120, longEnabled: false, longFrom: 10, longAmount: 60, dayEnabled: true, dayAmount: 15, weekEnabled: true, weekHours: 70, weekAmount: 0, weekLabel: 'За свой вел', manualBonus: false, orderTypes: [] }
 ];
 
-const COMPANY_NAMES = { main: 'СБЛ', bike: 'Бизнес Онлайн', cfz: 'ЦФЗ' };
+const COMPANY_NAMES = { main: 'СБЛ', bike: 'Бизнес Онлайн' };
 
 function numberOr(value, fallback) {
   const n = parseFloat(String(value).replace(',', '.'));
@@ -586,7 +602,9 @@ function loadCompanies() {
   try {
     const raw = JSON.parse(localStorage.getItem(COMPANIES_KEY) || 'null');
     if (raw && Array.isArray(raw.companies) && raw.companies.length) {
-      const companies = raw.companies.map(normalizeRules);
+      const companies = raw.companies
+        .map(normalizeRules)
+        .filter(c => DEFAULT_COMPANIES.some(d => d.id === c.id));
       DEFAULT_COMPANIES.forEach(def => {
         if (!companies.some(c => c.id === def.id)) companies.push(normalizeRules(def));
       });
@@ -646,9 +664,9 @@ el('days').innerHTML = DAYS.map(d => `
     <div class="fields">
       <label class="field"><span>Часы</span>
         <input class="cell" id="h_${d.key}" type="number" min="0" step="0.5" inputmode="decimal" placeholder="0" aria-label="Часы, ${d.name}"></label>
-      <label class="field"><span id="lbl_o_${d.key}">Заказы</span>
-        <input class="cell" id="o_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Заказы, ${d.name}"></label>
-      <label class="field" id="f_o30_${d.key}" hidden><span id="lbl_o30_${d.key}">30 мин</span>
+      <label class="field"><span id="lbl_o_${d.key}">15 мин</span>
+        <input class="cell" id="o_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Заказы 15 минут, ${d.name}"></label>
+      <label class="field" id="f_o30_${d.key}"><span id="lbl_o30_${d.key}">30 мин</span>
         <input class="cell" id="o30_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Заказы 30 минут, ${d.name}"></label>
       <label class="field"><span>Погода, ₽</span>
         <input class="cell" id="w_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Погода, ${d.name}"></label>
@@ -672,7 +690,10 @@ el('days').innerHTML = DAYS.map(d => `
 
 function computeAll() {
   const rules = activeRules();
-  const types = orderTypesFor(rules);
+  const types = [
+    { key: 'o', label: '15 мин', price: num('orderPrice') },
+    { key: 'o30', label: '30 мин', price: num('orderPrice30') }
+  ];
 
   const rows = DAYS.map(d => {
     const h = num('h_' + d.key);
@@ -710,7 +731,7 @@ function computeAll() {
   const weekBonus = rules.weekEnabled && rules.weekAmount > 0 && hours >= rules.weekHours
     ? rules.weekAmount
     : 0;
-  const bonus = rules.manualBonus ? num('manualBonus') : 0;
+  const bonus = num('manualBonus');
 
   return {
     rows: rows,
@@ -787,7 +808,7 @@ function calc() {
       notes.push('Укажите сумму доплаты за свой вел');
     }
   }
-  if (rules.manualBonus && r.bonus > 0) notes.push('Бонус недели: +' + fmt(r.bonus));
+  if (r.bonus > 0) notes.push('Бонус недели: +' + fmt(r.bonus));
 
   const bonusRow = el('bonusRow');
   bonusRow.hidden = !notes.length;
@@ -817,23 +838,10 @@ function renderCompanies() {
   el('companyExtra').hidden = !rules.weekEnabled;
   el('weekAmount').value = rules.weekEnabled && rules.weekAmount ? rules.weekAmount : '';
   el('weekHoursLabel').textContent = qty(rules.weekHours);
-  applyCompanyMode();
-}
-
-function applyCompanyMode() {
-  const rules = activeRules();
-  const custom = usesCustomOrders(rules);
-  el('orderCard').hidden = custom;
-  el('manualBonusRow').hidden = !rules.manualBonus;
-  DAYS.forEach(d => {
-    el('f_o30_' + d.key).hidden = !custom;
-    el('lbl_o_' + d.key).textContent = custom ? rules.orderTypes[0].label : 'Заказы';
-    if (custom) el('lbl_o30_' + d.key).textContent = rules.orderTypes[1].label;
-  });
 }
 
 function snapshotCurrent() {
-  const data = { orderPrice: el('orderPrice').value, bonus: el('manualBonus').value, days: {} };
+  const data = { orderPrice: el('orderPrice').value, orderPrice30: el('orderPrice30').value, bonus: el('manualBonus').value, days: {} };
   DAYS.forEach(d => {
     data.days[d.key] = {
       h: el('h_' + d.key).value,
@@ -849,6 +857,7 @@ function snapshotCurrent() {
 function applySnapshot(data) {
   if (!data) return;
   if (data.orderPrice != null) el('orderPrice').value = data.orderPrice;
+  if (data.orderPrice30 != null) el('orderPrice30').value = data.orderPrice30;
   el('manualBonus').value = data.bonus == null ? '' : data.bonus;
   DAYS.forEach(d => {
     const day = (data.days && data.days[d.key]) || {};
@@ -887,7 +896,7 @@ function weekData(week) {
   if (draft) return draft;
   const hist = loadHistory();
   const saved = hist[week];
-  return saved ? { orderPrice: saved.orderPrice, bonus: saved.bonus, days: saved.days } : null;
+  return saved ? { orderPrice: saved.orderPrice, orderPrice30: saved.orderPrice30, bonus: saved.bonus, days: saved.days } : null;
 }
 
 function applyWeek(week) {
@@ -946,6 +955,7 @@ function buildSnapshot() {
   const r = computeAll();
   return {
     orderPrice: el('orderPrice').value,
+    orderPrice30: el('orderPrice30').value,
     days: snapshotCurrent().days,
     company: r.rules.name,
     hours: r.hours,
@@ -1320,12 +1330,11 @@ function tzName() {
 }
 
 function collectDays() {
-  const custom = usesCustomOrders(activeRules());
   return DAYS.map(d => ({
     key: d.key,
     h: num('h_' + d.key),
     o: num('o_' + d.key),
-    o30: custom ? num('o30_' + d.key) : 0,
+    o30: num('o30_' + d.key),
     w: num('w_' + d.key),
     x: num('x_' + d.key)
   }));
@@ -1372,7 +1381,8 @@ async function postReport(mode) {
     tz: tzName(),
     tzOffset: new Date().getTimezoneOffset(),
     orderPrice: num('orderPrice'),
-    bonus: rules.manualBonus ? num('manualBonus') : 0,
+    orderPrice30: num('orderPrice30'),
+    bonus: num('manualBonus'),
     days: collectDays(),
     rules: {
       name: rules.name,
@@ -1386,8 +1396,10 @@ async function postReport(mode) {
       weekHours: rules.weekHours,
       weekAmount: rules.weekAmount,
       weekLabel: rules.weekLabel,
-      manualBonus: rules.manualBonus,
-      orderTypes: usesCustomOrders(rules) ? rules.orderTypes : []
+      orderTypes: [
+        { key: 'o', label: '15 мин', price: num('orderPrice') },
+        { key: 'o30', label: '30 мин', price: num('orderPrice30') }
+      ]
     }
   });
 
@@ -1531,16 +1543,12 @@ function renderRules() {
   if (r.longEnabled) items.push('Смена от <b>' + qty(r.longFrom) + ' ч</b> — надбавка <b>+' + qty(r.longAmount) + ' ₽/ч</b>.');
   else items.push('Надбавки за длинную смену нет.');
   if (r.dayEnabled) items.push('Понедельник и воскресенье — <b>+' + qty(r.dayAmount) + ' ₽/ч</b>.');
-  if (usesCustomOrders(r)) {
-    items.push('Заказы: <b>' + r.orderTypes[0].label + ' — ' + qty(r.orderTypes[0].price) + ' ₽</b>, <b>' + r.orderTypes[1].label + ' — ' + qty(r.orderTypes[1].price) + ' ₽</b>.');
-  } else {
-    items.push('Заказы — количество × цена заказа.');
-  }
+  items.push('Заказы: <b>15 мин — ' + qty(num('orderPrice')) + ' ₽</b>, <b>30 мин — ' + qty(num('orderPrice30')) + ' ₽</b>.');
   items.push('«Погода» и «Счастливые» — доплаты, прибавляются к дню.');
   if (r.weekEnabled) {
     items.push(r.weekLabel + ': <b>+' + fmt(r.weekAmount) + '</b>, если за неделю набралось <b>' + qty(r.weekHours) + ' ч</b>.');
   }
-  if (r.manualBonus) items.push('Бонус недели — вписывается вручную.');
+  items.push('Бонус недели — вписывается вручную.');
   items.push('Неделя считается <b>с понедельника по воскресенье</b>.');
   el('rulesList').innerHTML = items.map(t => '<li>' + t + '</li>').join('');
 }

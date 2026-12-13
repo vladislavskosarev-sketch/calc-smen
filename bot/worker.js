@@ -236,10 +236,8 @@ function calcWeek(payload) {
     totals.weekBonus = rules.weekAmount;
     totals.sum += totals.weekBonus;
   }
-  if (rules.manualBonus) {
-    totals.bonus = Math.max(0, Number(payload && payload.bonus) || 0);
-    totals.sum += totals.bonus;
-  }
+  totals.bonus = Math.max(0, Number(payload && payload.bonus) || 0);
+  totals.sum += totals.bonus;
 
   return { orderPrice: perOrder, days, totals, rules };
 }
