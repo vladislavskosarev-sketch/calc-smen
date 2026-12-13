@@ -358,9 +358,16 @@
         <span>₽</span>
       </div>
     </div>
+    <div class="company-extra" id="manualBonusRow" hidden>
+      <div class="company-field">Бонус недели<small>впишите сумму за эту неделю</small></div>
+      <div class="order-input">
+        <input id="manualBonus" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Бонус недели, рублей">
+        <span>₽</span>
+      </div>
+    </div>
   </section>
 
-  <section class="card order">
+  <section class="card order" id="orderCard">
     <div class="order-label">Цена заказа<small>сколько платят за один заказ</small></div>
     <div class="order-input">
       <input id="orderPrice" type="number" min="0" step="1" inputmode="numeric" value="45" aria-label="Цена заказа, рублей">
@@ -532,15 +539,27 @@ const COMPANIES_KEY = 'calc-smen-companies-v1';
 const THEME_KEY = 'calc-smen-theme';
 
 const DEFAULT_COMPANIES = [
-  { id: 'main', name: 'СБЛ', base: 120, longEnabled: true, longFrom: 10, longAmount: 60, dayEnabled: true, dayAmount: 15, weekEnabled: false, weekHours: 70, weekAmount: 0, weekLabel: 'За свой вел' },
-  { id: 'bike', name: 'Бизнес Онлайн', base: 120, longEnabled: false, longFrom: 10, longAmount: 60, dayEnabled: true, dayAmount: 15, weekEnabled: true, weekHours: 70, weekAmount: 0, weekLabel: 'За свой вел' }
+  { id: 'main', name: 'СБЛ', base: 120, longEnabled: true, longFrom: 10, longAmount: 60, dayEnabled: true, dayAmount: 15, weekEnabled: false, weekHours: 70, weekAmount: 0, weekLabel: 'За свой вел', manualBonus: false, orderTypes: [] },
+  { id: 'bike', name: 'Бизнес Онлайн', base: 120, longEnabled: false, longFrom: 10, longAmount: 60, dayEnabled: true, dayAmount: 15, weekEnabled: true, weekHours: 70, weekAmount: 0, weekLabel: 'За свой вел', manualBonus: false, orderTypes: [] },
+  { id: 'cfz', name: 'ЦФЗ', base: 120, longEnabled: true, longFrom: 10, longAmount: 60, dayEnabled: true, dayAmount: 15, weekEnabled: false, weekHours: 70, weekAmount: 0, weekLabel: 'За свой вел', manualBonus: true, orderTypes: [{ key: 'o', label: '15 мин', price: 45 }, { key: 'o30', label: '30 мин', price: 55 }] }
 ];
 
-const COMPANY_NAMES = { main: 'СБЛ', bike: 'Бизнес Онлайн' };
+const COMPANY_NAMES = { main: 'СБЛ', bike: 'Бизнес Онлайн', cfz: 'ЦФЗ' };
 
 function numberOr(value, fallback) {
   const n = parseFloat(String(value).replace(',', '.'));
   return isFinite(n) && n >= 0 ? n : fallback;
+}
+
+function normalizeOrderTypes(list) {
+  if (!Array.isArray(list) || list.length < 2) return [];
+  const allowed = ['o', 'o30'];
+  const types = list.filter(t => t && allowed.indexOf(t.key) >= 0).slice(0, 2).map(t => ({
+    key: t.key,
+    label: String(t.label || (t.key === 'o30' ? '30 мин' : '15 мин')),
+    price: numberOr(t.price, t.key === 'o30' ? 55 : 45)
+  }));
+  return types.length === 2 ? types : [];
 }
 
 function normalizeRules(src) {
@@ -557,7 +576,9 @@ function normalizeRules(src) {
     weekEnabled: !!s.weekEnabled,
     weekHours: numberOr(s.weekHours, 70),
     weekAmount: numberOr(s.weekAmount, 0),
-    weekLabel: String(s.weekLabel || 'За свой вел')
+    weekLabel: String(s.weekLabel || 'За свой вел'),
+    manualBonus: !!s.manualBonus,
+    orderTypes: normalizeOrderTypes(s.orderTypes)
   };
 }
 
@@ -566,6 +587,9 @@ function loadCompanies() {
     const raw = JSON.parse(localStorage.getItem(COMPANIES_KEY) || 'null');
     if (raw && Array.isArray(raw.companies) && raw.companies.length) {
       const companies = raw.companies.map(normalizeRules);
+      DEFAULT_COMPANIES.forEach(def => {
+        if (!companies.some(c => c.id === def.id)) companies.push(normalizeRules(def));
+      });
       companies.forEach(c => {
         if (COMPANY_NAMES[c.id]) c.name = COMPANY_NAMES[c.id];
       });
@@ -580,6 +604,15 @@ const companyState = loadCompanies();
 
 function activeRules() {
   return companyState.companies.find(c => c.id === companyState.current) || companyState.companies[0];
+}
+
+function usesCustomOrders(rules) {
+  return !!(rules && rules.orderTypes && rules.orderTypes.length === 2);
+}
+
+function orderTypesFor(rules) {
+  if (usesCustomOrders(rules)) return rules.orderTypes;
+  return [{ key: 'o', label: 'Заказы', price: num('orderPrice') }];
 }
 
 function saveCompanies() {
@@ -613,8 +646,10 @@ el('days').innerHTML = DAYS.map(d => `
     <div class="fields">
       <label class="field"><span>Часы</span>
         <input class="cell" id="h_${d.key}" type="number" min="0" step="0.5" inputmode="decimal" placeholder="0" aria-label="Часы, ${d.name}"></label>
-      <label class="field"><span>Заказы</span>
+      <label class="field"><span id="lbl_o_${d.key}">Заказы</span>
         <input class="cell" id="o_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Заказы, ${d.name}"></label>
+      <label class="field" id="f_o30_${d.key}" hidden><span id="lbl_o30_${d.key}">30 мин</span>
+        <input class="cell" id="o30_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Заказы 30 минут, ${d.name}"></label>
       <label class="field"><span>Погода, ₽</span>
         <input class="cell" id="w_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Погода, ${d.name}"></label>
       <label class="field"><span>Счастл., ₽</span>
@@ -637,11 +672,10 @@ el('days').innerHTML = DAYS.map(d => `
 
 function computeAll() {
   const rules = activeRules();
-  const perOrder = num('orderPrice');
+  const types = orderTypesFor(rules);
 
   const rows = DAYS.map(d => {
     const h = num('h_' + d.key);
-    const o = num('o_' + d.key);
     const w = num('w_' + d.key);
     const x = num('x_' + d.key);
 
@@ -649,11 +683,23 @@ function computeAll() {
     if (rules.longEnabled && h >= rules.longFrom) rate += rules.longAmount;
     if (rules.dayEnabled && d.bonus) rate += rules.dayAmount;
 
+    const counts = {};
+    let orders = 0;
+    let orderPay = 0;
+    types.forEach(t => {
+      const value = num(t.key + '_' + d.key);
+      counts[t.key] = value;
+      orders += value;
+      orderPay += value * t.price;
+    });
+
     const hourPay = h * rate;
-    const orderPay = o * perOrder;
 
     return {
-      key: d.key, h: h, o: o, w: w, x: x,
+      key: d.key, h: h, w: w, x: x,
+      o: counts.o || 0,
+      o30: counts.o30 || 0,
+      orders: orders,
       rate: rate, hourPay: hourPay, orderPay: orderPay,
       total: hourPay + orderPay + w + x
     };
@@ -664,19 +710,21 @@ function computeAll() {
   const weekBonus = rules.weekEnabled && rules.weekAmount > 0 && hours >= rules.weekHours
     ? rules.weekAmount
     : 0;
+  const bonus = rules.manualBonus ? num('manualBonus') : 0;
 
   return {
     rows: rows,
     rules: rules,
-    perOrder: perOrder,
+    types: types,
     hours: hours,
-    orders: sum(r => r.o),
+    orders: sum(r => r.orders),
     hourPay: sum(r => r.hourPay),
     orderPay: sum(r => r.orderPay),
     weather: sum(r => r.w),
     happy: sum(r => r.x),
     weekBonus: weekBonus,
-    total: sum(r => r.total) + weekBonus
+    bonus: bonus,
+    total: sum(r => r.total) + weekBonus + bonus
   };
 }
 
@@ -687,7 +735,18 @@ function calc() {
   r.rows.forEach((row, i) => {
     const day = DAYS[i];
     let math = qty(row.h) + ' ч × ' + row.rate + ' ₽ = ' + fmt(row.hourPay);
-    if (row.o > 0) math += ' · ' + qty(row.o) + ' зак. × ' + qty(r.perOrder) + ' ₽ = ' + fmt(row.orderPay);
+    if (row.orders > 0) {
+      if (r.types.length > 1) {
+        const parts = [];
+        r.types.forEach(t => {
+          const count = t.key === 'o' ? row.o : row.o30;
+          if (count > 0) parts.push(qty(count) + ' × ' + qty(t.price) + ' ₽');
+        });
+        if (parts.length) math += ' · ' + parts.join(' + ') + ' = ' + fmt(row.orderPay);
+      } else {
+        math += ' · ' + qty(row.o) + ' зак. × ' + qty(r.types[0].price) + ' ₽ = ' + fmt(row.orderPay);
+      }
+    }
     if (row.w > 0) math += ' · погода ' + fmt(row.w);
     if (row.x > 0) math += ' · счастл. ' + fmt(row.x);
 
@@ -716,22 +775,23 @@ function calc() {
     b.classList.toggle('on', h > 0 && Number(b.dataset.hours) === h);
   });
 
-  const filled = r.rows.filter(x => x.h || x.o || x.w || x.x).length;
+  const filled = r.rows.filter(x => x.h || x.o || x.o30 || x.w || x.x).length;
+
+  const notes = [];
+  if (rules.weekEnabled) {
+    if (rules.weekAmount > 0 && r.hours >= rules.weekHours) {
+      notes.push(rules.weekLabel + ': +' + fmt(rules.weekAmount) + ' — уже в итоге');
+    } else if (rules.weekAmount > 0) {
+      notes.push(rules.weekLabel + ': ' + qty(r.hours) + ' из ' + qty(rules.weekHours) + ' ч');
+    } else {
+      notes.push('Укажите сумму доплаты за свой вел');
+    }
+  }
+  if (rules.manualBonus && r.bonus > 0) notes.push('Бонус недели: +' + fmt(r.bonus));
 
   const bonusRow = el('bonusRow');
-  if (rules.weekEnabled) {
-    bonusRow.hidden = false;
-    if (rules.weekAmount > 0 && r.hours >= rules.weekHours) {
-      bonusRow.textContent = rules.weekLabel + ': +' + fmt(rules.weekAmount) + ' — уже в итоге';
-    } else if (rules.weekAmount > 0) {
-      bonusRow.textContent = rules.weekLabel + ': ' + qty(r.hours) + ' из ' + qty(rules.weekHours) + ' ч';
-    } else {
-      bonusRow.textContent = 'Укажите сумму доплаты за свой вел';
-    }
-  } else {
-    bonusRow.hidden = true;
-    bonusRow.textContent = '';
-  }
+  bonusRow.hidden = !notes.length;
+  bonusRow.textContent = notes.join(' · ');
 
   el('grand').textContent = fmt(r.total);
   el('tHours').textContent = qty(r.hours) + ' ч';
@@ -757,14 +817,28 @@ function renderCompanies() {
   el('companyExtra').hidden = !rules.weekEnabled;
   el('weekAmount').value = rules.weekEnabled && rules.weekAmount ? rules.weekAmount : '';
   el('weekHoursLabel').textContent = qty(rules.weekHours);
+  applyCompanyMode();
+}
+
+function applyCompanyMode() {
+  const rules = activeRules();
+  const custom = usesCustomOrders(rules);
+  el('orderCard').hidden = custom;
+  el('manualBonusRow').hidden = !rules.manualBonus;
+  DAYS.forEach(d => {
+    el('f_o30_' + d.key).hidden = !custom;
+    el('lbl_o_' + d.key).textContent = custom ? rules.orderTypes[0].label : 'Заказы';
+    if (custom) el('lbl_o30_' + d.key).textContent = rules.orderTypes[1].label;
+  });
 }
 
 function snapshotCurrent() {
-  const data = { orderPrice: el('orderPrice').value, days: {} };
+  const data = { orderPrice: el('orderPrice').value, bonus: el('manualBonus').value, days: {} };
   DAYS.forEach(d => {
     data.days[d.key] = {
       h: el('h_' + d.key).value,
       o: el('o_' + d.key).value,
+      o30: el('o30_' + d.key).value,
       w: el('w_' + d.key).value,
       x: el('x_' + d.key).value
     };
@@ -775,10 +849,12 @@ function snapshotCurrent() {
 function applySnapshot(data) {
   if (!data) return;
   if (data.orderPrice != null) el('orderPrice').value = data.orderPrice;
+  el('manualBonus').value = data.bonus == null ? '' : data.bonus;
   DAYS.forEach(d => {
     const day = (data.days && data.days[d.key]) || {};
     el('h_' + d.key).value = day.h == null ? '' : day.h;
     el('o_' + d.key).value = day.o == null ? '' : day.o;
+    el('o30_' + d.key).value = day.o30 == null ? '' : day.o30;
     el('w_' + d.key).value = day.w == null ? '' : day.w;
     el('x_' + d.key).value = day.x == null ? '' : day.x;
   });
@@ -803,6 +879,7 @@ function loadDraft(week) {
 
 function clearForm() {
   document.querySelectorAll('input.cell').forEach(i => { i.value = ''; });
+  el('manualBonus').value = '';
 }
 
 function weekData(week) {
@@ -810,7 +887,7 @@ function weekData(week) {
   if (draft) return draft;
   const hist = loadHistory();
   const saved = hist[week];
-  return saved ? { orderPrice: saved.orderPrice, days: saved.days } : null;
+  return saved ? { orderPrice: saved.orderPrice, bonus: saved.bonus, days: saved.days } : null;
 }
 
 function applyWeek(week) {
@@ -878,6 +955,7 @@ function buildSnapshot() {
     weather: r.weather,
     happy: r.happy,
     weekBonus: r.weekBonus,
+    bonus: r.bonus,
     total: r.total
   };
 }
@@ -1052,6 +1130,7 @@ function summaryText() {
   lines.push('');
   lines.push('ИТОГО: ' + fmt(r.total));
   if (r.weekBonus) lines.push(r.rules.weekLabel + ': +' + fmt(r.weekBonus));
+  if (r.bonus) lines.push('Бонус недели: +' + fmt(r.bonus));
   lines.push('Часы: ' + qty(r.hours) + ' ч · Заказы: ' + qty(r.orders) + ' шт');
   return lines.join('\n');
 }
@@ -1172,6 +1251,7 @@ function fallbackCopy(text, done) {
 el('resetBtn').addEventListener('click', () => {
   const backup = snapshotCurrent();
   document.querySelectorAll('input.cell').forEach(i => { i.value = ''; });
+  el('manualBonus').value = '';
   calc();
   saveDraft();
   validateAll();
@@ -1240,10 +1320,12 @@ function tzName() {
 }
 
 function collectDays() {
+  const custom = usesCustomOrders(activeRules());
   return DAYS.map(d => ({
     key: d.key,
     h: num('h_' + d.key),
     o: num('o_' + d.key),
+    o30: custom ? num('o30_' + d.key) : 0,
     w: num('w_' + d.key),
     x: num('x_' + d.key)
   }));
@@ -1290,6 +1372,7 @@ async function postReport(mode) {
     tz: tzName(),
     tzOffset: new Date().getTimezoneOffset(),
     orderPrice: num('orderPrice'),
+    bonus: rules.manualBonus ? num('manualBonus') : 0,
     days: collectDays(),
     rules: {
       name: rules.name,
@@ -1302,7 +1385,9 @@ async function postReport(mode) {
       weekEnabled: rules.weekEnabled,
       weekHours: rules.weekHours,
       weekAmount: rules.weekAmount,
-      weekLabel: rules.weekLabel
+      weekLabel: rules.weekLabel,
+      manualBonus: rules.manualBonus,
+      orderTypes: usesCustomOrders(rules) ? rules.orderTypes : []
     }
   });
 
@@ -1446,11 +1531,16 @@ function renderRules() {
   if (r.longEnabled) items.push('Смена от <b>' + qty(r.longFrom) + ' ч</b> — надбавка <b>+' + qty(r.longAmount) + ' ₽/ч</b>.');
   else items.push('Надбавки за длинную смену нет.');
   if (r.dayEnabled) items.push('Понедельник и воскресенье — <b>+' + qty(r.dayAmount) + ' ₽/ч</b>.');
-  items.push('Заказы — количество × цена заказа.');
+  if (usesCustomOrders(r)) {
+    items.push('Заказы: <b>' + r.orderTypes[0].label + ' — ' + qty(r.orderTypes[0].price) + ' ₽</b>, <b>' + r.orderTypes[1].label + ' — ' + qty(r.orderTypes[1].price) + ' ₽</b>.');
+  } else {
+    items.push('Заказы — количество × цена заказа.');
+  }
   items.push('«Погода» и «Счастливые» — доплаты, прибавляются к дню.');
   if (r.weekEnabled) {
     items.push(r.weekLabel + ': <b>+' + fmt(r.weekAmount) + '</b>, если за неделю набралось <b>' + qty(r.weekHours) + ' ч</b>.');
   }
+  if (r.manualBonus) items.push('Бонус недели — вписывается вручную.');
   items.push('Неделя считается <b>с понедельника по воскресенье</b>.');
   el('rulesList').innerHTML = items.map(t => '<li>' + t + '</li>').join('');
 }
