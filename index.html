@@ -391,16 +391,6 @@
 
   <div id="days"></div>
 
-  <section class="card bonus-card">
-    <div class="bonus-head">
-      <div class="bonus-label">Бонус недели<small>сумма за эту неделю</small></div>
-      <div class="order-input">
-        <input id="manualBonus" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Бонус недели, рублей">
-        <span>₽</span>
-      </div>
-    </div>
-  </section>
-
   <button class="btn primary" id="saveBtn" type="button">Сохранить неделю</button>
 
   <div class="actions">
@@ -679,6 +669,8 @@ el('days').innerHTML = DAYS.map(d => `
         <input class="cell" id="w_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Погода, ${d.name}"></label>
       <label class="field"><span>Счастл., ₽</span>
         <input class="cell" id="x_${d.key}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Счастливые, ${d.name}"></label>
+      ${d.key === 'sun' ? `<label class="field"><span>Бонус недели</span>
+        <input class="cell" id="manualBonus" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Бонус недели, рублей"></label>` : ''}
     </div>
     <div class="chips">
       <button class="q" type="button" data-hours="8">8 ч</button>
