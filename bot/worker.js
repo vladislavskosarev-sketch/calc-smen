@@ -242,6 +242,37 @@ function calcWeek(payload) {
   return { orderPrice: perOrder, days, totals, rules };
 }
 
+function dayDef(key) {
+  return DAY_DEFS.find(d => d.key === key) || { key: key, label: key || '', bonus: false };
+}
+
+function dayCount(day) {
+  if (day.orders != null) return Number(day.orders) || 0;
+  return (Number(day.o) || 0) + (Number(day.o30) || 0);
+}
+
+function dayTotal(day, rules, orderPrice) {
+  const h = Number(day.h) || 0;
+  const def = dayDef(day.key);
+  let rate = Number(day.rate);
+  if (!isFinite(rate)) {
+    rate = rules.base;
+    if (rules.longEnabled && h >= rules.longFrom) rate += rules.longAmount;
+    if (rules.dayEnabled && def.bonus) rate += rules.dayAmount;
+  }
+  let orderPay = Number(day.orderPay);
+  if (!isFinite(orderPay)) {
+    const types = Array.isArray(rules.orderTypes) && rules.orderTypes.length
+      ? rules.orderTypes
+      : [{ key: 'o', price: Math.max(0, Number(orderPrice) || 0) }];
+    orderPay = 0;
+    types.forEach(t => {
+      orderPay += (Number(day[t.key]) || 0) * (Number(t.price) || 0);
+    });
+  }
+  return h * rate + orderPay + (Number(day.w) || 0) + (Number(day.x) || 0);
+}
+
 function buildMessage(weekStart, data) {
   const rules = data.rules || DEFAULT_RULES;
   const title = 'Итог за неделю ' + weekLabel(weekStart) + (rules.name ? ' · ' + rules.name : '');
@@ -249,19 +280,23 @@ function buildMessage(weekStart, data) {
   let hasDays = false;
 
   data.days.forEach(day => {
-    if (!day.h && !day.orders && !day.w && !day.x) return;
+    const count = dayCount(day);
+    if (!Number(day.h) && !count && !Number(day.w) && !Number(day.x)) return;
     hasDays = true;
     const parts = [];
-    if (day.h) parts.push(fmtNumber(day.h) + ' ч');
-    if (day.o30) {
-      const types = (data.rules && data.rules.orderTypes) || [];
+    if (Number(day.h)) parts.push(fmtNumber(day.h) + ' ч');
+    if (Number(day.o30)) {
+      const types = Array.isArray(rules.orderTypes) ? rules.orderTypes : [];
       const l1 = types[0] ? types[0].label : '15 мин';
       const l2 = types[1] ? types[1].label : '30 мин';
       parts.push(fmtNumber(day.o) + ' × ' + l1 + ', ' + fmtNumber(day.o30) + ' × ' + l2);
-    } else if (day.o) {
+    } else if (Number(day.o)) {
       parts.push(fmtNumber(day.o) + ' зак.');
     }
-    lines.push(day.label + ': ' + parts.join(', ') + ' — ' + fmtMoney(day.sum));
+    const label = day.label || dayDef(day.key).label;
+    const storedSum = Number(day.sum);
+    const total = isFinite(storedSum) ? storedSum : dayTotal(day, rules, data.orderPrice);
+    lines.push(label + ': ' + parts.join(', ') + ' — ' + fmtMoney(total));
   });
 
   if (!hasDays) return null;
@@ -297,7 +332,11 @@ async function storeWeek(env, userId, weekStart, payload, data) {
   const record = {
     weekStart: weekStart,
     orderPrice: data.orderPrice,
-    days: data.days.map(d => ({ key: d.key, h: d.h, o: d.o, o30: d.o30, orders: d.orders, w: d.w, x: d.x })),
+    days: data.days.map(d => ({
+      key: d.key, label: d.label, h: d.h, o: d.o, o30: d.o30,
+      orders: d.orders, w: d.w, x: d.x,
+      rate: d.rate, hourPay: d.hourPay, orderPay: d.orderPay, sum: d.sum
+    })),
     totals: data.totals,
     rules: data.rules,
     savedAt: new Date().toISOString()
